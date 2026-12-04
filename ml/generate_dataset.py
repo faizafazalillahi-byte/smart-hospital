@@ -1,0 +1,182 @@
+"""
+Synthetic OPD queue dataset generator.
+
+Hum ek asli OPD ko simulate karte hain:
+  * Patients waqt ke saath aate hain (subah 10-12 baje sab se zyada rush, Monday sab se busy)
+  * Har doctor ek-ek patient ko dekhta hai (FCFS)
+  * Consultation ka waqt department, patient ki umar, naye/purane patient aur doctor ki raftaar par depend karta hai
+
+Phir queue ke har lamhe (snapshot) ki halat aur "us patient ko kitni der baad bulaya gaya" record hota hai.
+Yehi hamara training data hai.
+
+ZAROORI: ye SYNTHETIC data hai (asli hospital data nahi). Report me ye clearly likhein.
+Asli data milne par wahi columns bhar kar model dobara train karein.
+
+Chalane ka tareeqa:   python generate_dataset.py
+"""
+import argparse
+import bisect
+from datetime import date, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+# ---------------- Simulation ki settings (report me inhe "assumptions" likhein) ----------------
+# mean = consultation ka average minute, sd_log = consultation me variation, demand = patients ki talab
+DEPARTMENTS = {
+    "General Medicine": dict(mean=9, sd_log=0.45, demand=1.00),
+    "Cardiology":       dict(mean=14, sd_log=0.40, demand=0.70),
+    "Pediatrics":       dict(mean=11, sd_log=0.40, demand=0.90),
+    "Orthopedics":      dict(mean=12, sd_log=0.50, demand=0.65),
+    "Dermatology":      dict(mean=7, sd_log=0.40, demand=0.80),
+    "ENT":              dict(mean=8, sd_log=0.45, demand=0.75),
+}
+DOCTORS_PER_DEPT = 2
+
+HOURLY_RATE = {9: 0.9, 10: 1.4, 11: 1.5, 12: 1.1, 13: 0.7}   # ghante ke hisab se rush
+DAY_FACTOR = {0: 1.30, 1: 1.10, 2: 1.00, 3: 1.00, 4: 0.90, 5: 0.80}  # 0=Monday ... 5=Saturday
+BASE_RATE = 3.2            # ek doctor ke liye patients per hour (rush factor se pehle)
+SESSION_START = 9 * 60     # 09:00 (minutes me)
+ARRIVAL_END = 13 * 60 + 30  # 13:30 tak naye patients aate hain
+ELDERLY_AGE = 60
+
+
+def make_doctors(rng):
+    doctors = []
+    doctor_id = 1
+    for dept, cfg in DEPARTMENTS.items():
+        for _ in range(DOCTORS_PER_DEPT):
+            speed = float(np.clip(rng.normal(1.0, 0.10), 0.8, 1.25))   # doctor asal me kitna tez/dheema hai
+            # Hospital me likha hua "average consult time" asli se thora alag hota hai
+            configured = max(4, int(round(cfg["mean"] * speed * rng.uniform(0.85, 1.15))))
+            doctors.append(dict(doctor_id=doctor_id, department=dept, speed=speed, configured_avg=configured))
+            doctor_id += 1
+    return doctors
+
+
+def simulate_day(rng, day, doctor):
+    """Ek doctor ka ek din simulate karke snapshot rows wapas karta hai."""
+    cfg = DEPARTMENTS[doctor["department"]]
+    dow = day.weekday()
+    day_multiplier = DAY_FACTOR[dow] * rng.lognormal(0, 0.20)   # kuch din achanak zyada busy
+
+    # 1) Patients ke aane ke waqt (non-uniform Poisson)
+    arrivals = []
+    for hour, rel in HOURLY_RATE.items():
+        start = hour * 60
+        end = min((hour + 1) * 60, ARRIVAL_END)
+        expected = BASE_RATE * cfg["demand"] * rel * day_multiplier * (end - start) / 60
+        n = rng.poisson(expected)
+        arrivals.extend(rng.uniform(start, end, n))
+    arrivals = np.sort(np.array(arrivals))
+    n = len(arrivals)
+    if n == 0:
+        return []
+
+    # 2) Patients ki khususiyat
+    if doctor["department"] == "Pediatrics":
+        ages = rng.integers(0, 15, n)
+    else:
+        ages = np.clip(rng.normal(42, 18, n), 15, 90).astype(int)
+    elderly = (ages >= ELDERLY_AGE).astype(int)
+    is_new = rng.random(n) < 0.4
+
+    # 3) Queue chalana (FCFS, ek doctor)
+    starts, ends, durations = [], [], []
+    free_at = float(SESSION_START)
+    for i in range(n):
+        start = max(arrivals[i], free_at)
+        progress = float(np.clip((start - SESSION_START) / 300, 0, 1.6))
+        mean_eff = (cfg["mean"] * doctor["speed"]
+                    * (1.25 if elderly[i] else 1.0)
+                    * (1.30 if is_new[i] else 0.85)
+                    * (1 + 0.08 * progress))                       # din dhalte thakawat
+        sigma = cfg["sd_log"]
+        duration = float(np.clip(mean_eff * rng.lognormal(-sigma ** 2 / 2, sigma), 2, 60))
+        end = start + duration
+        starts.append(start)
+        ends.append(end)
+        durations.append(duration)
+        free_at = end + rng.uniform(0.3, 1.5)   # agla patient bulane me lagne wala waqt
+    elderly_prefix = np.concatenate([[0], np.cumsum(elderly)])  # tezi se count nikalne ke liye
+
+    # 4) Snapshots: patient ke aane par, aur har baar jab queue aage barhi
+    rows = []
+    for i in range(n):
+        times = [arrivals[i]] + [s for s in starts[:i] if arrivals[i] < s < starts[i]]
+        for t in times:
+            first_waiting = bisect.bisect_right(starts, t)     # pehla patient jo abhi tak nahi bulaya gaya
+            first_waiting = min(first_waiting, i)
+            patients_ahead = i - first_waiting
+            elderly_ahead = int(elderly_prefix[i] - elderly_prefix[first_waiting])
+
+            serving, serving_elapsed = 0, 0.0
+            if first_waiting > 0:
+                j = first_waiting - 1
+                if starts[j] <= t < ends[j]:
+                    serving, serving_elapsed = 1, t - starts[j]
+
+            completed = bisect.bisect_right(ends, t)
+            if completed > 0:
+                recent = durations[max(0, completed - 5):completed]
+                recent_pace = float(np.mean(recent))        # aakhri 5 patients ka asal average
+            else:
+                recent_pace = float(doctor["configured_avg"])
+
+            rows.append((
+                day.isoformat(), doctor["doctor_id"], doctor["department"], i + 1,
+                patients_ahead, serving, round(serving_elapsed, 2), elderly_ahead,
+                doctor["configured_avg"], round(recent_pace, 2), completed,
+                round(t / 60, 3), dow,
+                round(starts[i] - t, 2),
+            ))
+    return rows
+
+
+COLUMNS = [
+    "date", "doctor_id", "department", "patient_no",
+    "patients_ahead", "serving", "serving_elapsed", "elderly_ahead",
+    "doctor_avg_consult", "recent_pace", "completed_today",
+    "hour_of_day", "day_of_week",
+    "wait_minutes",   # TARGET: is lamhe se patient ko bulane tak kitne minute
+]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--days", type=int, default=240, help="kitne working din simulate karne hain")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--out", default=str(Path(__file__).parent / "data" / "queue_snapshots.csv"))
+    args = parser.parse_args()
+
+    rng = np.random.default_rng(args.seed)
+    doctors = make_doctors(rng)
+
+    rows, patients, day, simulated = [], 0, date(2026, 1, 5), 0   # 5 Jan 2026 = Monday
+    while simulated < args.days:
+        if day.weekday() != 6:            # Sunday band
+            for doctor in doctors:
+                day_rows = simulate_day(rng, day, doctor)
+                rows.extend(day_rows)
+                patients += len({r[3] for r in day_rows})
+            simulated += 1
+        day += timedelta(days=1)
+
+    df = pd.DataFrame(rows, columns=COLUMNS)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(args.out, index=False)
+
+    print(f"Dataset ban gaya: {args.out}")
+    print(f"  Doctors: {len(doctors)}, Din: {args.days}")
+    print(f"  Rows (snapshots): {len(df):,}")
+    # Har patient ki wait, jab wo queue me aaya (uska pehla snapshot)
+    first = df.drop_duplicates(["date", "doctor_id", "patient_no"])
+    print(f"  Patients: {len(first):,}")
+    print(f"  Patient ki wait (aane par): mean={first.wait_minutes.mean():.1f} min, "
+          f"median={first.wait_minutes.median():.1f} min, 30 min se zyada={100*(first.wait_minutes>30).mean():.1f}%, "
+          f"max={first.wait_minutes.max():.0f} min")
+
+
+if __name__ == "__main__":
+    main()

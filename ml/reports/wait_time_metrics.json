@@ -1,0 +1,85 @@
+{
+  "dataset_rows": 81376,
+  "test_rows": 15901,
+  "best_model": "Gradient Boosting",
+  "test": {
+    "Baseline (formula)": {
+      "MAE": 6.546895163826174,
+      "RMSE": 11.229554171924857,
+      "R2": 0.8718914163713066,
+      "within_5_min_%": 57.44292811772844,
+      "within_10_min_%": 79.37236651782906
+    },
+    "Gradient Boosting": {
+      "MAE": 5.8328957755052775,
+      "RMSE": 10.167152783740747,
+      "R2": 0.8949848637369142,
+      "within_5_min_%": 61.568454814162635,
+      "within_10_min_%": 81.79988679957235
+    },
+    "Linear Regression": {
+      "MAE": 6.516324616874002,
+      "RMSE": 10.44439178887842,
+      "R2": 0.889179651926657,
+      "within_5_min_%": 54.34878309540281,
+      "within_10_min_%": 80.30941450223257
+    },
+    "Random Forest": {
+      "MAE": 6.03834418732143,
+      "RMSE": 10.274879696499257,
+      "R2": 0.8927476808500848,
+      "within_5_min_%": 58.713288472423116,
+      "within_10_min_%": 81.29677378781209
+    }
+  },
+  "mae_improvement_%": 10.9,
+  "range_80pct": {
+    "coverage_%": 79.9,
+    "avg_width_min": 16.2
+  },
+  "mae_by_queue_length": [
+    {
+      "bucket": "0",
+      "abs_base": 0.02,
+      "abs_model": 0.02,
+      "rows": 3224
+    },
+    {
+      "bucket": "1-2",
+      "abs_base": 5.58,
+      "abs_model": 5.09,
+      "rows": 7813
+    },
+    {
+      "bucket": "3-5",
+      "abs_base": 10.47,
+      "abs_model": 9.42,
+      "rows": 3542
+    },
+    {
+      "bucket": "6-10",
+      "abs_base": 17.17,
+      "abs_model": 13.65,
+      "rows": 1173
+    },
+    {
+      "bucket": "11+",
+      "abs_base": 21.17,
+      "abs_model": 23.76,
+      "rows": 149
+    }
+  ],
+  "feature_importance": {
+    "patients_ahead": 19.536,
+    "serving": 2.663,
+    "doctor_avg_consult": 1.383,
+    "serving_elapsed": 0.412,
+    "elderly_ahead": 0.096,
+    "hour_of_day": 0.054,
+    "department": 0.049,
+    "recent_pace": 0.023,
+    "completed_today": 0.002,
+    "day_of_week": -0.032
+  },
+  "sklearn_version": "1.9.1"
+}

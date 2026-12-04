@@ -1,0 +1,301 @@
+{
+  "best_model": "Gradient Boosting",
+  "cost_matrix": [
+    [
+      0.0,
+      10.0,
+      20.0,
+      30.0
+    ],
+    [
+      1.0,
+      0.0,
+      5.0,
+      10.0
+    ],
+    [
+      2.0,
+      1.0,
+      0.0,
+      2.0
+    ],
+    [
+      3.0,
+      2.0,
+      1.0,
+      0.0
+    ]
+  ],
+  "test": {
+    "Sab Medium (abhi ka system)": {
+      "accuracy": 0.3561666666666667,
+      "macro_f1": 0.1313137519970505,
+      "critical_recall": 0.0,
+      "critical_precision": 0.0,
+      "high_recall": 0.0,
+      "under_triage_%": 26.033333333333335,
+      "over_triage_%": 38.35,
+      "severe_missed_%": 100.0,
+      "mean_cost": 2.687666666666667,
+      "confusion": [
+        [
+          0,
+          0,
+          401,
+          0
+        ],
+        [
+          0,
+          0,
+          1161,
+          0
+        ],
+        [
+          0,
+          0,
+          2137,
+          0
+        ],
+        [
+          0,
+          0,
+          2301,
+          0
+        ]
+      ],
+      "per_class_recall": {
+        "Critical": 0.0,
+        "High": 0.0,
+        "Medium": 1.0,
+        "Low": 0.0
+      },
+      "per_class_precision": {
+        "Critical": 0.0,
+        "High": 0.0,
+        "Medium": 0.3561666666666667,
+        "Low": 0.0
+      }
+    },
+    "Sirf safety rules": {
+      "accuracy": 0.46366666666666667,
+      "macro_f1": 0.43977998101097004,
+      "critical_recall": 0.6084788029925187,
+      "critical_precision": 0.6009852216748769,
+      "high_recall": 0.652885443583118,
+      "under_triage_%": 7.216666666666667,
+      "over_triage_%": 46.416666666666664,
+      "severe_missed_%": 18.50192061459667,
+      "mean_cost": 1.0125,
+      "confusion": [
+        [
+          244,
+          144,
+          13,
+          0
+        ],
+        [
+          127,
+          758,
+          276,
+          0
+        ],
+        [
+          27,
+          330,
+          1780,
+          0
+        ],
+        [
+          8,
+          167,
+          2126,
+          0
+        ]
+      ],
+      "per_class_recall": {
+        "Critical": 0.6084788029925187,
+        "High": 0.652885443583118,
+        "Medium": 0.8329433785680861,
+        "Low": 0.0
+      },
+      "per_class_precision": {
+        "Critical": 0.6009852216748769,
+        "High": 0.5418155825589707,
+        "Medium": 0.42431466030989273,
+        "Low": 0.0
+      }
+    },
+    "Model (argmax)": {
+      "accuracy": 0.7623333333333333,
+      "macro_f1": 0.7456763011654124,
+      "critical_recall": 0.6483790523690773,
+      "critical_precision": 0.7831325301204819,
+      "high_recall": 0.7131782945736435,
+      "under_triage_%": 14.516666666666666,
+      "over_triage_%": 9.25,
+      "severe_missed_%": 19.39820742637644,
+      "mean_cost": 0.7936666666666666,
+      "confusion": [
+        [
+          260,
+          109,
+          30,
+          2
+        ],
+        [
+          62,
+          828,
+          252,
+          19
+        ],
+        [
+          3,
+          113,
+          1562,
+          459
+        ],
+        [
+          7,
+          72,
+          298,
+          1924
+        ]
+      ],
+      "per_class_recall": {
+        "Critical": 0.6483790523690773,
+        "High": 0.7131782945736435,
+        "Medium": 0.7309312119794104,
+        "Low": 0.8361581920903954
+      },
+      "per_class_precision": {
+        "Critical": 0.7831325301204819,
+        "High": 0.7379679144385026,
+        "Medium": 0.7292250233426704,
+        "Low": 0.800332778702163
+      }
+    },
+    "Model (cost-sensitive)": {
+      "accuracy": 0.6841666666666667,
+      "macro_f1": 0.667028926446099,
+      "critical_recall": 0.85785536159601,
+      "critical_precision": 0.4949640287769784,
+      "high_recall": 0.6821705426356589,
+      "under_triage_%": 7.6,
+      "over_triage_%": 23.983333333333334,
+      "severe_missed_%": 6.722151088348271,
+      "mean_cost": 0.5753333333333334,
+      "confusion": [
+        [
+          344,
+          46,
+          9,
+          2
+        ],
+        [
+          275,
+          792,
+          88,
+          6
+        ],
+        [
+          49,
+          453,
+          1330,
+          305
+        ],
+        [
+          27,
+          100,
+          535,
+          1639
+        ]
+      ],
+      "per_class_recall": {
+        "Critical": 0.85785536159601,
+        "High": 0.6821705426356589,
+        "Medium": 0.6223678053345811,
+        "Low": 0.7122990004345937
+      },
+      "per_class_precision": {
+        "Critical": 0.4949640287769784,
+        "High": 0.5693745506829619,
+        "Medium": 0.6778797145769623,
+        "Low": 0.8396516393442623
+      }
+    },
+    "Model + safety rules (FINAL)": {
+      "accuracy": 0.638,
+      "macro_f1": 0.627439501332268,
+      "critical_recall": 0.8628428927680798,
+      "critical_precision": 0.46883468834688347,
+      "high_recall": 0.6718346253229974,
+      "under_triage_%": 6.7,
+      "over_triage_%": 29.5,
+      "severe_missed_%": 5.761843790012804,
+      "mean_cost": 0.6096666666666667,
+      "confusion": [
+        [
+          346,
+          49,
+          6,
+          0
+        ],
+        [
+          297,
+          780,
+          78,
+          6
+        ],
+        [
+          65,
+          558,
+          1251,
+          263
+        ],
+        [
+          30,
+          177,
+          643,
+          1451
+        ]
+      ],
+      "per_class_recall": {
+        "Critical": 0.8628428927680798,
+        "High": 0.6718346253229974,
+        "Medium": 0.5854000935891437,
+        "Low": 0.6305953933072577
+      },
+      "per_class_precision": {
+        "Critical": 0.46883468834688347,
+        "High": 0.49872122762148335,
+        "Medium": 0.6324570273003033,
+        "Low": 0.8436046511627907
+      }
+    }
+  },
+  "critical_to_medium_or_low_%": {
+    "model_only": 2.7431421446384037,
+    "final": 1.4962593516209477,
+    "broken_model": 50.87281795511222,
+    "broken_model_plus_rules": 2.9925187032418954
+  },
+  "feature_importance": {
+    "spo2": 0.2061,
+    "bp_systolic": 0.0754,
+    "temperature": 0.073,
+    "heart_rate": 0.0697,
+    "pain_level": 0.0612,
+    "age": 0.0169,
+    "altered_consciousness": 0.0075,
+    "chest_pain": 0.0062,
+    "stroke_signs": 0.0042,
+    "seizure": 0.0041,
+    "bp_diastolic": 0.0041,
+    "severe_bleeding": 0.0034,
+    "shortness_of_breath": 0.0016,
+    "injury": 0.0003,
+    "severe_abdominal_pain": -0.0009,
+    "persistent_vomiting": -0.001
+  },
+  "sklearn_version": "1.9.1"
+}

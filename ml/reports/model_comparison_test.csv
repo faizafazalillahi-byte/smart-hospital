@@ -1,0 +1,5 @@
+,MAE,RMSE,R2,within_5_min_%,within_10_min_%
+Baseline (formula),6.55,11.23,0.87,57.44,79.37
+Gradient Boosting,5.83,10.17,0.89,61.57,81.8
+Linear Regression,6.52,10.44,0.89,54.35,80.31
+Random Forest,6.04,10.27,0.89,58.71,81.3

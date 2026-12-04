@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+pydantic
+python-dotenv
+PyJWT
+bcrypt
+python-multipart
+email-validator
+numpy
+pandas
+scikit-learn
+joblib
