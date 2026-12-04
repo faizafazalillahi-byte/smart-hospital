@@ -9,8 +9,8 @@ from app.services import wait_model
 from .conftest import CRITICAL, NORMAL, walk_in
 
 ROOT = Path(__file__).resolve().parents[2]
-WAIT_MODEL = ROOT / "ml" / "trained_models" / "wait_time_model.joblib"
-TRIAGE_MODEL = ROOT / "ml" / "trained_models" / "triage_model.joblib"
+WAIT_MODEL = ROOT / "backend" / "ml" / "trained_models" / "wait_time_model.joblib"
+TRIAGE_MODEL = ROOT / "backend" / "ml" / "trained_models" / "triage_model.joblib"
 
 
 def test_websocket_events_on_queue_changes(client, world):

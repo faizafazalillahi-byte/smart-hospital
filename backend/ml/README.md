@@ -1,4 +1,4 @@
-# AI Models (ml folder)
+# AI Models (`backend/ml` folder)
 
 Is folder me project ke **do AI models** hain:
 
@@ -12,7 +12,7 @@ Is folder me project ke **do AI models** hain:
 
 ## Chalane ka tareeqa
 
-Project ke main folder se (backend ki `venv` active ho):
+`backend` folder se (usi folder ki `venv` active ho):
 
     pip install -r ml/requirements.txt
 
@@ -22,7 +22,7 @@ Project ke main folder se (backend ki `venv` active ho):
     python ml/generate_triage_dataset.py     # triage dataset (2 second)
     python ml/train_triage_model.py          # triage model (30-40 second)
 
-Windows par ye sab ek saath: `train_models.bat` (main folder me). Phir backend restart karein.
+Windows par ye sab ek saath: `train_models.bat` (project ke main folder me). Phir backend restart karein.
 Model file na ho to system **band nahi hota**: wait-time purane formula se, aur triage sirf safety rules se chalta hai.
 
 ## Files

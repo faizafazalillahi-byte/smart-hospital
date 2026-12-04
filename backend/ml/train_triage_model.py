@@ -34,7 +34,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 HERE = Path(__file__).parent
-sys.path.insert(0, str(HERE.parent / "backend"))
+sys.path.insert(0, str(HERE.parent))
 from app.services.triage_rules import PRIORITY_LABELS, SYMPTOMS, VITAL_KEYS, rule_floor  # noqa: E402
 
 DATA_PATH = HERE / "data" / "triage_patients.csv"

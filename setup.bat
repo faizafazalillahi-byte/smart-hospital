@@ -29,7 +29,7 @@ if errorlevel 1 (
     exit /b 1
 )
 pip install -r requirements-dev.txt
-pip install -r ..\ml\requirements.txt
+pip install -r ml\requirements.txt
 
 echo.
 echo [3/4] .env file check ho rahi hai...

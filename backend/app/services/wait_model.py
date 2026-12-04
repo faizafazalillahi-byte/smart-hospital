@@ -1,6 +1,6 @@
 """AI wait-time model ko load karke prediction deta hai.
 
-Model ml/trained_models/wait_time_model.joblib me hota hai (ml/train_wait_model.py banata hai).
+Model backend/ml/trained_models/wait_time_model.joblib me hota hai (backend/ml/train_wait_model.py banata hai).
 Agar model file na mile ya load na ho, to yahan se None wapas aata hai aur queue purane formula par chalti hai.
 Is liye system kabhi model ki wajah se band nahi hota.
 """
@@ -15,7 +15,7 @@ log = logging.getLogger("wait_model")
 
 # backend/app/services/wait_model.py  ->  parents[3] = smart-hospital folder
 ROOT = Path(__file__).resolve().parents[3]
-MODEL_PATH = Path(os.getenv("WAIT_MODEL_PATH", ROOT / "ml" / "trained_models" / "wait_time_model.joblib"))
+MODEL_PATH = Path(os.getenv("WAIT_MODEL_PATH", ROOT / "backend" / "ml" / "trained_models" / "wait_time_model.joblib"))
 MAX_WAIT_MINUTES = 480
 
 _lock = threading.Lock()

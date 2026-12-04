@@ -14,8 +14,8 @@
                                                          │ SQLAlchemy          │ joblib
                                                   ┌──────▼──────┐      ┌───────▼────────┐
                                                   │ PostgreSQL  │      │ AI models      │
-                                                  │ 9 tables    │      │ (ml/trained_   │
-                                                  └─────────────┘      │  models/*.joblib)
+                                                  │ 9 tables    │      │ (backend/ml/   │
+                                                  └─────────────┘      │  trained_models)
                                                                        └────────────────┘
 
 ## Layers
@@ -26,7 +26,7 @@
 | API | Routers (HTTP endpoints), Pydantic validation, role checks | `backend/app/routers`, `schemas.py`, `deps.py` |
 | Business logic | Booking rules, queue ordering, triage, wait estimate | `backend/app/services` |
 | Data | SQLAlchemy models | `backend/app/models.py` |
-| AI | Training scripts aur trained models | `ml/` |
+| AI | Training scripts aur trained models | `backend/ml/` |
 
 ## Database (9 tables)
 

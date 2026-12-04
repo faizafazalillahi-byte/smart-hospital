@@ -16,7 +16,7 @@ from .triage_rules import PRIORITY_LABELS, SYMPTOMS, abnormal_findings, rule_flo
 log = logging.getLogger("triage")
 
 ROOT = Path(__file__).resolve().parents[3]
-MODEL_PATH = Path(os.getenv("TRIAGE_MODEL_PATH", ROOT / "ml" / "trained_models" / "triage_model.joblib"))
+MODEL_PATH = Path(os.getenv("TRIAGE_MODEL_PATH", ROOT / "backend" / "ml" / "trained_models" / "triage_model.joblib"))
 
 _lock = threading.Lock()
 _bundle = None

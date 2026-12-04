@@ -56,7 +56,7 @@ for tag, path, method, access, summary in rows:
         current = tag
     out.append(f"| {method} | `{path}` | {access} | {summary} |")
 
-target = Path(__file__).resolve().parent.parent / "docs" / "API.md"
+target = Path(__file__).resolve().parent / "docs" / "API.md"
 target.parent.mkdir(exist_ok=True)
 target.write_text("\n".join(out) + "\n", encoding="utf-8")
 print(f"{len(rows)} APIs ki list likh di: {target}")
