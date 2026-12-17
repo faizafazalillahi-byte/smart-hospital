@@ -15,7 +15,7 @@ router = APIRouter(prefix="/resources", tags=["Resources"])
 
 STAFF = ("admin", "reception", "doctor")
 
-# Rooms aur beds hospital ke hote hain: staff sirf apne hospital ke dekh/badal sakta hai.
+# Rooms and beds belong to a hospital: staff can view and change only their own hospital's.
 
 
 def active_assignment(db: Session, resource_id: int):
@@ -56,7 +56,7 @@ def check_doctor_owns(db: Session, user: User, appt: Appointment):
 
 @router.get("", response_model=list[ResourceOut])
 def list_resources(db: Session = Depends(get_db), user: User = Depends(require_roles(*STAFF))):
-    """Apne hospital ke rooms aur beds (bed par kaun hai, room kis doctor ka hai, sab ke saath)."""
+    """Rooms and beds of their hospital (who is on each bed, which doctor each room belongs to)."""
     rows = db.scalars(select(Resource).where(Resource.hospital_id == own_hospital_id(user))
                       .order_by(Resource.type, Resource.id)).all()
     return [resource_out(db, r) for r in rows]
@@ -64,7 +64,7 @@ def list_resources(db: Session = Depends(get_db), user: User = Depends(require_r
 
 @router.get("/suggest-bed")
 def suggest_bed(db: Session = Depends(get_db), user: User = Depends(require_roles(*STAFF))):
-    """Pehla khali bed (emergency patient ko foran bed dene ke liye)."""
+    """The first free bed (to give an emergency patient a bed at once)."""
     bed = db.scalar(select(Resource).where(Resource.type == "bed", Resource.status == "available",
                                            Resource.hospital_id == own_hospital_id(user)).order_by(Resource.id).limit(1))
     if bed is None:
@@ -94,7 +94,7 @@ def create_resource(data: ResourceCreate, db: Session = Depends(get_db), admin: 
 @router.patch("/{resource_id}", response_model=ResourceOut)
 def update_resource(resource_id: int, data: ResourceUpdate, db: Session = Depends(get_db),
                     admin: User = Depends(require_roles("admin"))):
-    """Naam badalna, ya maintenance par rakhna / wapas available karna."""
+    """Rename, or set to maintenance / back to available."""
     resource = get_resource_or_404(db, resource_id, admin, lock=True)
     if data.status is not None and resource.type == "bed" and active_assignment(db, resource.id):
         raise HTTPException(status_code=400, detail="A patient is on this bed. Release it first.")
@@ -124,7 +124,7 @@ def delete_resource(resource_id: int, db: Session = Depends(get_db), admin: User
 
 @router.post("/{resource_id}/assign", response_model=ResourceOut)
 def assign_bed(resource_id: int, data: BedAssign, db: Session = Depends(get_db), user: User = Depends(require_roles(*STAFF))):
-    """Khali bed kisi aaj ke patient (token) ko dena."""
+    """Give a free bed to a patient (token) of today."""
     bed = get_resource_or_404(db, resource_id, user, lock=True)
     if bed.type != "bed":
         raise HTTPException(status_code=400, detail="This is not a bed.")
@@ -150,7 +150,7 @@ def assign_bed(resource_id: int, data: BedAssign, db: Session = Depends(get_db),
 
 @router.post("/{resource_id}/release", response_model=ResourceOut)
 def release_bed(resource_id: int, db: Session = Depends(get_db), user: User = Depends(require_roles(*STAFF))):
-    """Bed khali karna."""
+    """Release the bed."""
     bed = get_resource_or_404(db, resource_id, user, lock=True)
     assignment = active_assignment(db, bed.id) if bed.type == "bed" else None
     if assignment is None:

@@ -11,7 +11,7 @@ const STATUS = {
   maintenance: ["Maintenance", "bg-slate-200 text-slate-600"],
 };
 
-// Beds ki list: patient ko bed dena aur khali karna. canManage = admin (maintenance aur delete bhi).
+// Bed list: give a bed to a patient and release it. canManage = admin (also maintenance and delete).
 export default function BedBoard({ canManage = false }) {
   const resources = usePolling(() => api.resources(), 8000);
   const appts = usePolling(() => api.todayAppointments(), 8000);

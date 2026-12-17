@@ -1,10 +1,10 @@
 from app.database import engine
-from app import models  # zaroori: isse tables register hoti hain
+from app import models  # required: this registers the tables
 from app.migrate import ensure_schema
 
-result = ensure_schema(engine)          # tables banata hai, purane database me nayi columns jorta hai
+result = ensure_schema(engine)          # creates tables and adds new columns to an old database
 print("Tables create ho gayi!")
 if result["added_columns"]:
     print("Purane database me nayi columns jorin:", ", ".join(result["added_columns"]))
 if result["backfilled"]:
-    print("Purane data ko default hospital se jora gaya.")
+    print("Old data was linked to the default hospital.")

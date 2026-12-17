@@ -31,7 +31,7 @@ export default function Register() {
         gender: form.gender,
         phone: form.phone.trim(),
       });
-      // Account ban gaya, ab khud login kar dein
+      // Account created, now log in
       const loggedIn = await login(form.email.trim(), form.password);
       navigate(homeFor(loggedIn.role), { replace: true });
     } catch (err) {

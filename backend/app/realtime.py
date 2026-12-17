@@ -1,7 +1,7 @@
-"""WebSocket ka manager: connected browsers ko 'queue badal gayi' ka paigham bhejta hai.
+"""WebSocket manager: sends a 'queue changed' message to connected browsers.
 
-Paigham me sirf event ka naam aur doctor_id hota hai (koi patient data nahi).
-Browser paigham milte hi REST API se apna naya data le leta hai, jahan login aur role check hota hai.
+The message contains only the event name and doctor_id (no patient data).
+When the browser gets the message, it loads its new data from the REST API, where login and role checks apply.
 """
 import anyio
 from fastapi import WebSocket
@@ -22,7 +22,7 @@ class ConnectionManager:
         dead = []
         for ws in list(self.active):
             try:
-                with anyio.fail_after(2):  # sust client baqi sab ko na roke
+                with anyio.fail_after(2):  # a slow client must not block the others
                     await ws.send_json(message)
             except Exception:
                 dead.append(ws)
@@ -34,8 +34,8 @@ manager = ConnectionManager()
 
 
 def notify(event: str, doctor_id: int | None = None):
-    """Normal (sync) endpoints se broadcast karne ka tareeqa. Hamesha db.commit() ke BAAD call karein."""
+    """How to broadcast from normal (sync) endpoints. Always call this AFTER db.commit()."""
     try:
         anyio.from_thread.run(manager.broadcast, {"event": event, "doctor_id": doctor_id})
     except RuntimeError:
-        pass  # server ke bahar (jaise seed script) koi connected client hota hi nahi
+        pass  # outside the server (for example the seed script) there are no connected clients

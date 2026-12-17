@@ -27,7 +27,7 @@ def test_websocket_events_on_queue_changes(client, world):
         assert ws.receive_json() == {"event": "doctor", "doctor_id": world["d1"]}
 
 
-@pytest.mark.skipif(not WAIT_MODEL.exists(), reason="Wait-time model train nahi hua (ml/train_wait_model.py chalayein)")
+@pytest.mark.skipif(not WAIT_MODEL.exists(), reason="Wait-time model not trained yet (run ml/train_wait_model.py)")
 def test_wait_time_ai_model_gives_ordered_ranges(client, world, monkeypatch):
     monkeypatch.setattr(wait_model, "MODEL_PATH", WAIT_MODEL)
     wait_model.reset()
@@ -38,12 +38,12 @@ def test_wait_time_ai_model_gives_ordered_ranges(client, world, monkeypatch):
         rows = [e for e in client.get("/queue/today", headers=world["doc1"]).json() if e["status"] == "waiting"]
         waits = [e["est_wait_minutes"] for e in rows]
         assert all(e["est_method"] == "ai" and e["est_low"] <= e["est_wait_minutes"] <= e["est_high"] for e in rows)
-        assert waits == sorted(waits)                                                   # peeche wale ka wait kam nahi
+        assert waits == sorted(waits)                                                   # the patient further back does not wait less
     finally:
         wait_model.reset()
 
 
-@pytest.mark.skipif(not TRIAGE_MODEL.exists(), reason="Triage model train nahi hua (ml/train_triage_model.py chalayein)")
+@pytest.mark.skipif(not TRIAGE_MODEL.exists(), reason="Triage model not trained yet (run ml/train_triage_model.py)")
 def test_triage_ai_model_agrees_on_obvious_cases(client, world, monkeypatch):
     monkeypatch.setattr(triage_service, "MODEL_PATH", TRIAGE_MODEL)
     triage_service.reset()

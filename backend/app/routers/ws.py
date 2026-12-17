@@ -7,12 +7,12 @@ router = APIRouter(tags=["Realtime"])
 
 @router.websocket("/ws/queue")
 async def queue_socket(ws: WebSocket):
-    """Browser yahan connect rehta hai. Queue badalte hi server paigham bhejta hai."""
+    """The browser stays connected here. The server sends a message as soon as the queue changes."""
     await manager.connect(ws)
     try:
         while True:
             message = await ws.receive_text()
-            if message == "ping":  # browser kabhi kabhi ping bhejta hai, taake connection zinda rahe
+            if message == "ping":  # the browser sometimes sends a ping to keep the connection alive
                 await ws.send_text("pong")
     except WebSocketDisconnect:
         pass

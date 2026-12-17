@@ -13,7 +13,7 @@ router = APIRouter(prefix="/feedback", tags=["Feedback"])
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def give_feedback(data: FeedbackCreate, db: Session = Depends(get_db), user: User = Depends(require_roles("patient"))):
-    """Patient apne mukammal (completed) token par sirf ek baar feedback de sakta hai."""
+    """A patient can give feedback only once for a completed token."""
     appt = db.get(Appointment, data.appointment_id)
     if appt is None:
         raise HTTPException(status_code=404, detail="Token not found.")
@@ -33,7 +33,7 @@ def give_feedback(data: FeedbackCreate, db: Session = Depends(get_db), user: Use
 
 @router.get("/doctor/{doctor_id}")
 def doctor_rating(doctor_id: int, db: Session = Depends(get_db)):
-    """Public: kisi doctor ki average rating aur kitne feedback."""
+    """Public: a doctor's average rating and number of feedback entries."""
     count, avg = db.execute(select(func.count(Feedback.id), func.avg(Feedback.rating))
                             .where(Feedback.doctor_id == doctor_id)).one()
     return {"doctor_id": doctor_id, "count": count, "average": round(float(avg), 1) if avg else None}
@@ -41,7 +41,7 @@ def doctor_rating(doctor_id: int, db: Session = Depends(get_db)):
 
 @router.get("/summary")
 def hospital_feedback(db: Session = Depends(get_db), admin: User = Depends(require_roles("admin"))):
-    """Hospital admin: apne hospital ke doctors ki rating aur kuch taaza comments."""
+    """Hospital admin: ratings of their own hospital's doctors and some recent comments."""
     ids = doctor_ids_of(db, own_hospital_id(admin)) or [0]
     total, avg = db.execute(select(func.count(Feedback.id), func.avg(Feedback.rating))
                             .where(Feedback.doctor_id.in_(ids))).one()

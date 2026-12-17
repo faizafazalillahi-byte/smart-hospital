@@ -46,7 +46,7 @@ def get_doctor_or_404(db: Session, doctor_id: int) -> Doctor:
 
 
 def ensure_admin_or_self(doctor: Doctor, user: User):
-    """Sirf admin ya khud wohi doctor apni schedule badal sakta hai."""
+    """Only the admin or the doctor themselves can change the schedule."""
     if user.role == "admin":
         check_same_hospital(user, doctor.hospital_id, "doctor")
     elif doctor.user_id != user.id:
@@ -56,7 +56,7 @@ def ensure_admin_or_self(doctor: Doctor, user: User):
 @router.post("", response_model=DoctorOut, status_code=status.HTTP_201_CREATED)
 def create_doctor(data: DoctorCreate, db: Session = Depends(get_db),
                   admin: User = Depends(require_roles("admin"))):
-    """Admin kisi 'doctor' role wale user ka doctor profile banata hai."""
+    """Admin creates a doctor profile for a user with the 'doctor' role."""
     user = db.get(User, data.user_id)
     if user is None or user.role != "doctor":
         raise HTTPException(status_code=400, detail="This user does not exist or does not have the 'doctor' role.")
@@ -83,8 +83,8 @@ def create_doctor(data: DoctorCreate, db: Session = Depends(get_db),
 @router.get("", response_model=list[DoctorOut])
 def list_doctors(department_id: int | None = Query(default=None), hospital_id: int | None = Query(default=None),
                  db: Session = Depends(get_db)):
-    """Doctors ki list, timing ke saath (public). ?hospital_id= aur ?department_id= se filter.
-    Hospital na dein to sirf active hospitals ke doctors."""
+    """List of doctors with their hours (public). Filter with ?hospital_id= and ?department_id=.
+    If no hospital is given, only doctors of active hospitals are returned."""
     query = select(Doctor).order_by(Doctor.id)
     if hospital_id is not None:
         query = query.where(Doctor.hospital_id == hospital_id)
@@ -97,7 +97,7 @@ def list_doctors(department_id: int | None = Query(default=None), hospital_id: i
 
 @router.get("/me/profile", response_model=DoctorOut)
 def my_profile(db: Session = Depends(get_db), user: User = Depends(require_roles("doctor"))):
-    """Login doctor ka apna profile."""
+    """The logged-in doctor's own profile."""
     doctor = db.scalar(select(Doctor).where(Doctor.user_id == user.id))
     if doctor is None:
         raise HTTPException(status_code=404, detail="Your doctor profile has not been created yet. Ask the admin.")
@@ -111,7 +111,7 @@ def get_doctor(doctor_id: int, db: Session = Depends(get_db)):
 
 @router.get("/{doctor_id}/slots", response_model=SlotInfo)
 def doctor_slots(doctor_id: int, day: date = Query(alias="date"), db: Session = Depends(get_db)):
-    """Kisi date par doctor ki availability: timing, total tokens, booked, remaining."""
+    """A doctor's availability on a date: hours, total tokens, booked, remaining."""
     doctor = get_doctor_or_404(db, doctor_id)
     ok, message, schedules, capacity, booked = check_bookable(db, doctor, day)
     return SlotInfo(
@@ -151,7 +151,7 @@ def delete_schedule(schedule_id: int, db: Session = Depends(get_db),
 
 
 def check_room_free(db: Session, room_id: int, doctor_id: int | None = None, hospital_id: int | None = None):
-    """Room maujood ho, 'room' type ka ho, usi hospital ka ho, aur kisi aur doctor ke paas na ho."""
+    """The room must exist, be of type 'room', belong to the same hospital, and not be used by another doctor."""
     room = db.get(Resource, room_id)
     if room is None or room.type != "room" or (hospital_id is not None and room.hospital_id != hospital_id):
         raise HTTPException(status_code=400, detail="Room not found.")
@@ -163,7 +163,7 @@ def check_room_free(db: Session, room_id: int, doctor_id: int | None = None, hos
 @router.patch("/{doctor_id}", response_model=DoctorOut)
 def update_doctor(doctor_id: int, data: DoctorUpdate, db: Session = Depends(get_db),
                   admin: User = Depends(require_roles("admin"))):
-    """Admin doctor ka department, room ya average consult time badalta hai (sirf apne hospital ke doctor ka)."""
+    """Admin changes a doctor's department, room or average consultation time (only for their own hospital's doctors)."""
     doctor = get_doctor_or_404(db, doctor_id)
     check_same_hospital(admin, doctor.hospital_id, "doctor")
     changes = data.model_fields_set
@@ -197,7 +197,7 @@ def set_availability(doctor_id: int, data: AvailabilityUpdate, db: Session = Dep
 
 
 def _notice_target(db: Session, doctor_id: int, user: User) -> Doctor:
-    """Doctor apna hi notice de sakta hai; reception/admin apne hospital ke doctor ka."""
+    """A doctor can post only their own notice; reception and admin can post for their hospital's doctors."""
     doctor = get_doctor_or_404(db, doctor_id)
     if user.role == "doctor":
         if doctor.user_id != user.id:
@@ -210,7 +210,7 @@ def _notice_target(db: Session, doctor_id: int, user: User) -> Doctor:
 @router.post("/{doctor_id}/notice", response_model=DoctorOut)
 def post_notice(doctor_id: int, data: NoticeInput, db: Session = Depends(get_db),
                 user: User = Depends(require_roles("doctor", "reception", "admin"))):
-    """Delay ya emergency bataein: queue ke patients ko notification jati hai."""
+    """Report a delay or an emergency: patients in the queue get a notification."""
     doctor = _notice_target(db, doctor_id, user)
     post_doctor_notice(db, doctor, data.kind, data.message.strip())
     notify("doctor", doctor.id)

@@ -5,7 +5,7 @@ export const PRIORITY = {
   4: { label: "Low", cls: "bg-green-500 text-white" },
 };
 
-// triaged = false ho to "Not triaged" (priority abhi default Medium hai)
+// if triaged = false, show "Not triaged" (the priority is the default Medium for now)
 export default function PriorityBadge({ priority, triaged = true }) {
   if (!triaged) {
     return (

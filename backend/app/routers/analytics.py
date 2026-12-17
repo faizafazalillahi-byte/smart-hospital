@@ -17,8 +17,8 @@ router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
 
 def local_offset() -> timedelta:
-    """created_at UTC (naive) me save hota hai, called_at/completed_at server ke local waqt me.
-    Dono ko mila kar wait nikalne ke liye UTC se local ka farq (15 minute ke qareeb) chahiye."""
+    """created_at is saved in UTC (naive), called_at/completed_at in the server local time.
+    To calculate the wait from both, the UTC to local offset (about 15 minutes) is needed."""
     seconds = (datetime.now() - utcnow()).total_seconds()
     return timedelta(seconds=round(seconds / 900) * 900)
 
@@ -30,7 +30,7 @@ def avg(values):
 @router.get("/overview")
 def overview(days: int = Query(default=7, ge=1, le=30), db: Session = Depends(get_db),
              admin: User = Depends(require_roles("admin"))):
-    """Admin dashboard ke liye sab kuch: aaj ke numbers, pichle din, busy ghante, doctors ki masroofiyat, triage, resources."""
+    """Everything for the admin dashboard: today's numbers, past days, busy hours, doctor utilization, triage, resources."""
     now = datetime.now()
     today = now.date()
     start = today - timedelta(days=days - 1)
@@ -55,7 +55,7 @@ def overview(days: int = Query(default=7, ge=1, le=30), db: Session = Depends(ge
     }
     consult_minutes = [(a.completed_at - a.called_at).total_seconds() / 60
                        for a in todays if a.status == "completed" and a.called_at and a.completed_at]
-    # Walk-in patient ka intezar: aane (token bane) se bulaye jane tak. Online token ka aane ka waqt maloom nahi hota.
+    # Walk-in wait: from arrival (token creation) until called. The arrival time of online tokens is not known.
     walkin_waits = [(a.called_at - (a.created_at + offset)).total_seconds() / 60
                     for a in todays if a.source == "walkin" and a.called_at]
     walkin_waits = [w for w in walkin_waits if w >= 0]
@@ -98,7 +98,7 @@ def overview(days: int = Query(default=7, ge=1, le=30), db: Session = Depends(ge
     mix = Counter(PRIORITY_LABELS[a.priority] if a.id in triaged_ids else "Untriaged" for a in live)
     priority_mix = {k: mix.get(k, 0) for k in ["Critical", "High", "Medium", "Low", "Untriaged"]}
 
-    # Staff ne AI ke faisle se kitni dafa ikhtilaf kiya
+    # How many times staff disagreed with the AI decision
     audits = db.scalars(select(TriageAudit).where(TriageAudit.appointment_id.in_([a.id for a in appts] or [0]))
                         .order_by(TriageAudit.appointment_id, TriageAudit.id)).all()
     by_appt = defaultdict(list)
@@ -137,7 +137,7 @@ def overview(days: int = Query(default=7, ge=1, le=30), db: Session = Depends(ge
 @router.get("/export.csv")
 def export_csv(days: int = Query(default=7, ge=1, le=90), db: Session = Depends(get_db),
                admin: User = Depends(require_roles("admin"))):
-    """Admin ke hospital ke tokens ki CSV (queue aur patient-flow report). Sirf apne hospital ka data."""
+    """CSV of the admin's hospital tokens (queue and patient-flow report). Only their own hospital's data."""
     import csv
     import io
 

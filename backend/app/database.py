@@ -15,7 +15,7 @@ class Base(DeclarativeBase):
     pass
 
 
-# Har API request ko database session dene ke liye (Stage 2 me use hoga)
+# Gives each API request a database session
 def get_db():
     db = SessionLocal()
     try:

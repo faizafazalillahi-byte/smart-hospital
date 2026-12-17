@@ -1,18 +1,18 @@
 """
 Wait-time prediction model: training, comparison aur save.
 
-Kya karta hai:
-  1. dataset load karta hai (generate_dataset.py ka banaya hua CSV)
-  2. din ke hisab se split: pehle ke din = train, phir validation, aakhri 20% din = test
-     (random split nahi, kyunke ek hi din ke rows aapas me milte julte hote hain, wo leak karta hai)
-  3. Baseline (hamara purana formula) aur 3 ML models compare karta hai
-  4. Validation par sab se behtar model chunta hai, usay train+validation par dobara train karta hai
-  5. Do chhote model aur banata hai jo wait ki RANGE batate hain (10% aur 90% quantile):
-     "80% imkaan hai ke wait X se Y minute ke beech ho". Ye zaroori hai, kyunke har consultation ka
-     waqt random hota hai aur koi bhi model ek hadd se zyada exact nahi ho sakta
-  6. Test par final result, graphs aur model save karta hai
+What it does:
+  1. loads the dataset (the CSV made by generate_dataset.py)
+  2. splits by day: the earlier days = train, then validation, the last 20% of days = test
+     (not a random split, because rows from the same day are similar and would leak information)
+  3. compares the baseline (our old formula) and 3 ML models
+  4. chooses the best model on validation and retrains it on train+validation
+  5. builds two small models that give the wait RANGE (10% and 90% quantiles):
+     "80% chance the wait is between X and Y minutes". This matters because every consultation
+     time is random, and no model can be more exact than a certain limit
+  6. saves the final test result, the graphs and the model
 
-Chalane ka tareeqa:   python train_wait_model.py
+How to run:   python train_wait_model.py
 """
 import json
 import sys
@@ -40,7 +40,7 @@ DATA_PATH = HERE / "data" / "queue_snapshots.csv"
 MODEL_PATH = HERE / "trained_models" / "wait_time_model.joblib"
 REPORT_DIR = HERE / "reports"
 
-# Ye features backend me bhi bilkul isi naam aur order me banenge (backend/app/services/wait_model.py)
+# The backend builds these same features, with the same names and order (backend/app/services/wait_model.py)
 NUMERIC = ["patients_ahead", "serving", "serving_elapsed", "elderly_ahead",
            "doctor_avg_consult", "recent_pace", "completed_today", "hour_of_day", "day_of_week"]
 CATEGORICAL = ["department"]
@@ -49,7 +49,7 @@ TARGET = "wait_minutes"
 SEED = 42
 GB_PARAMS = dict(max_iter=400, learning_rate=0.06, max_leaf_nodes=24, min_samples_leaf=40,
                  l2_regularization=1.0, early_stopping=True, validation_fraction=0.15, random_state=SEED)
-LOW_Q, HIGH_Q = 0.10, 0.90   # range: 10% se 90% (yaani 80% imkaan)
+LOW_Q, HIGH_Q = 0.10, 0.90   # range: 10% to 90% (that is an 80% chance)
 
 
 def make_pipeline(model):
@@ -62,7 +62,7 @@ def make_pipeline(model):
 
 
 def baseline_formula(df):
-    """Hamara abhi ka system: (jo andar hai + jo pehle waiting hain) x doctor ka configured average."""
+    """Our current system: (inside + waiting before you) x the doctor's configured average."""
     return (df["serving"] + df["patients_ahead"]) * df["doctor_avg_consult"]
 
 
@@ -79,12 +79,12 @@ def metrics(y_true, y_pred):
 
 def main():
     if not DATA_PATH.exists():
-        sys.exit("Dataset nahi mila. Pehle chalayein:  python generate_dataset.py")
+        sys.exit("Dataset not found. Run first:  python generate_dataset.py")
 
     df = pd.read_csv(DATA_PATH)
     print(f"Dataset: {len(df):,} rows, {df['date'].nunique()} din, {df['doctor_id'].nunique()} doctors")
 
-    # ---- din ke hisab se split ----
+    # ---- split by day ----
     days = sorted(df["date"].unique())
     train_end = int(len(days) * 0.64)
     val_end = int(len(days) * 0.80)
@@ -98,7 +98,7 @@ def main():
         "Linear Regression": LinearRegression(),
         "Random Forest": RandomForestRegressor(n_estimators=120, min_samples_leaf=8, max_features=0.7,
                                                n_jobs=-1, random_state=SEED),
-        # loss="absolute_error": average ki jagah median predict karta hai, jo MAE ke liye behtar hai
+        # loss="absolute_error": predicts the median instead of the average, which is better for MAE
         "Gradient Boosting": HistGradientBoostingRegressor(loss="absolute_error", **GB_PARAMS),
     }
 
@@ -112,20 +112,20 @@ def main():
         rows.append({"model": name, **{f"val_{k}": v for k, v in
                                        metrics(val[TARGET], pipe.predict(val[FEATURES])).items()}})
     comparison = pd.DataFrame(rows)
-    print("=== Validation par muqabla (kam MAE behtar hai) ===")
+    print("=== Comparison on validation (lower MAE is better) ===")
     print(comparison[["model", "val_MAE", "val_RMSE", "val_R2", "val_within_5_min_%"]].round(2).to_string(index=False))
 
     best_name = comparison[comparison["model"] != "Baseline (formula)"].sort_values("val_MAE").iloc[0]["model"]
-    print(f"\nValidation par sab se behtar: {best_name}")
+    print(f"\nBest on validation: {best_name}")
 
-    # ---- best model ko train+validation par dobara train karein ----
+    # ---- retrain the best model on train+validation ----
     trainval = pd.concat([train, val])
     final = make_pipeline(candidates[best_name].__class__(**candidates[best_name].get_params()))
     final.fit(trainval[FEATURES], trainval[TARGET])
 
-    # ---- range ke do model ----
-    # Sirf un rows par jahan queue me koi ho. (Khali queue me wait 0 hai, aur 0 wale bohat zyada rows
-    # hone se quantile model ke shuru me sab gradient ek jaise ban jate hain aur wo kuch seekh nahi pata.)
+    # ---- two range models ----
+    # Only on rows where someone is in the queue. (An empty queue has wait 0, and too many 0 rows
+    # make all gradients the same at the start, so the quantile model learns nothing.)
     busy = trainval[(trainval["patients_ahead"] + trainval["serving"]) > 0]
     range_params = {**GB_PARAMS, "early_stopping": False, "max_iter": 250, "learning_rate": 0.1}
     low_model = make_pipeline(HistGradientBoostingRegressor(loss="quantile", quantile=LOW_Q, **range_params))
@@ -133,20 +133,20 @@ def main():
     low_model.fit(busy[FEATURES], busy[TARGET])
     high_model.fit(busy[FEATURES], busy[TARGET])
 
-    # ---- test par final result (ye data model ne kabhi nahi dekha) ----
+    # ---- final test result (the model never saw this data) ----
     test = test.copy()
     test["pred_model"] = np.clip(final.predict(test[FEATURES]), 0, None)
     test["pred_baseline"] = baseline_formula(test)
     empty = (test["patients_ahead"] + test["serving"]) == 0
     test["pred_low"] = np.clip(low_model.predict(test[FEATURES]), 0, None).clip(max=test["pred_model"])
     test["pred_high"] = np.clip(high_model.predict(test[FEATURES]), 0, None).clip(min=test["pred_model"])
-    test.loc[empty, "pred_low"] = 0.0      # khali queue: koi intezar nahi
+    test.loc[empty, "pred_low"] = 0.0      # empty queue: no wait
     test.loc[empty, "pred_high"] = test.loc[empty, "pred_model"]
     results = {
         "Baseline (formula)": metrics(test[TARGET], test["pred_baseline"]),
         best_name: metrics(test[TARGET], test["pred_model"]),
     }
-    # baqi models bhi test par (sirf report ke liye, chunav validation se hua)
+    # the other models on test too (for the report only; the choice was made on validation)
     for name, pipe in fitted.items():
         if name != best_name:
             results[name] = metrics(test[TARGET], np.clip(pipe.predict(test[FEATURES]), 0, None))
@@ -155,22 +155,22 @@ def main():
     table = pd.DataFrame(results).T.round(2)
     print(table.to_string())
     gain = 100 * (1 - results[best_name]["MAE"] / results["Baseline (formula)"]["MAE"])
-    print(f"\nMAE me kami (baseline ke muqable): {gain:.1f}%")
+    print(f"\nMAE reduction (compared with the baseline): {gain:.1f}%")
 
     inside = ((test[TARGET] >= test["pred_low"]) & (test[TARGET] <= test["pred_high"]))
     coverage = float(100 * inside.mean())
     width = float((test["pred_high"] - test["pred_low"]).mean())
-    print(f"\nRange (10%-90%): asal wait {coverage:.1f}% dafa range ke andar aaya (ideal 80%), "
-          f"range ki average chorai {width:.1f} minute")
+    print(f"\nRange (10%-90%): the actual wait was inside the range {coverage:.1f}% of the time (ideal 80%), "
+          f"average range width {width:.1f} minutes")
 
-    # ---- kahan behtar, kahan nahi ----
+    # ---- where it is better and where it is not ----
     test["total_ahead"] = test["patients_ahead"] + test["serving"]
     test["bucket"] = pd.cut(test["total_ahead"], [-1, 0, 2, 5, 10, 1000], labels=["0", "1-2", "3-5", "6-10", "11+"])
     test["abs_model"] = (test[TARGET] - test["pred_model"]).abs()
     test["abs_base"] = (test[TARGET] - test["pred_baseline"]).abs()
     by_bucket = test.groupby("bucket", observed=True)[["abs_base", "abs_model"]].mean().round(2)
     by_bucket["rows"] = test.groupby("bucket", observed=True).size()
-    print("\n=== MAE queue ki length ke hisab se (aap se pehle kitne) ===")
+    print("\n=== MAE by queue length (patients ahead of you) ===")
     print(by_bucket.rename(columns={"abs_base": "Baseline MAE", "abs_model": "Model MAE"}).to_string())
 
     # ---- feature importance ----
@@ -178,7 +178,7 @@ def main():
     imp = permutation_importance(final, sample[FEATURES], sample[TARGET], n_repeats=3, random_state=SEED,
                                  scoring="neg_mean_absolute_error", n_jobs=1)
     importance = pd.Series(imp.importances_mean, index=FEATURES).sort_values(ascending=False)
-    print("\n=== Feature importance (shuffle karne par MAE kitna barhta hai) ===")
+    print("\n=== Feature importance (how much MAE rises when shuffled) ===")
     print(importance.round(2).to_string())
 
     # ---- graphs ----
@@ -218,7 +218,7 @@ def main():
         "pipeline_low": low_model,
         "pipeline_high": high_model,
         "range_quantiles": [LOW_Q, HIGH_Q],
-        "range_notes": "khali queue (patients_ahead + serving == 0) par range [0, point] rakhein",
+        "range_notes": "for an empty queue (patients_ahead + serving == 0) keep the range [0, point]",
         "features": FEATURES,
         "model_name": best_name,
         "trained_at": datetime.now().isoformat(timespec="seconds"),

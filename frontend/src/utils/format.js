@@ -2,7 +2,7 @@ export const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const pad = (n) => String(n).padStart(2, "0");
 
-// "2026-10-28" (apne laptop ki local date, UTC nahi)
+// "2026-10-28" (the local date on your laptop, not UTC)
 export function toDateStr(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
@@ -50,7 +50,7 @@ export function formatDays(days) {
   return parts.join(", ");
 }
 
-// Same timing wale dino ko ek line me: [{days:"Mon–Sat", time:"09:00 – 21:00"}]
+// Days with the same hours are shown on one line: [{days:"Mon–Sat", time:"09:00 – 21:00"}]
 export function groupSchedules(schedules) {
   const map = new Map();
   for (const s of schedules) {

@@ -11,3 +11,11 @@ outbox.log
 *.db
 .pytest_cache/
 dist/
+
+# Personal study notes and report guides: keep these out of the repository
+docs/LEARNING_ROADMAP.md
+docs/VIVA_NOTES.md
+docs/REPORT_OUTLINE.md
+docs/REPORT_STRUCTURE.md
+push_to_github.ps1
+push_to_github.bat

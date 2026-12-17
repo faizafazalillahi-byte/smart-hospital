@@ -18,7 +18,7 @@ router = APIRouter(prefix="/appointments", tags=["Appointments"])
 @router.post("", response_model=AppointmentOut, status_code=status.HTTP_201_CREATED)
 def book_online(data: AppointmentCreate, db: Session = Depends(get_db),
                 user: User = Depends(require_roles("patient"))):
-    """Patient ghar se doctor ka token book karta hai."""
+    """A patient books a doctor's token from home."""
     patient = db.scalar(select(Patient).where(Patient.user_id == user.id))
     if patient is None:
         raise HTTPException(status_code=400, detail="Patient profile not found.")
@@ -29,7 +29,7 @@ def book_online(data: AppointmentCreate, db: Session = Depends(get_db),
 @router.post("/walkin", response_model=AppointmentOut, status_code=status.HTTP_201_CREATED)
 def book_walkin(data: WalkInCreate, db: Session = Depends(get_db),
                 _staff: User = Depends(require_roles("reception", "admin"))):
-    """Reception walk-in patient ka token aaj ke liye banati hai."""
+    """Reception creates a token for a walk-in patient for today."""
     doctor = db.get(Doctor, data.doctor_id)
     if doctor is None:
         raise HTTPException(status_code=404, detail="Doctor not found.")
@@ -48,7 +48,7 @@ def book_walkin(data: WalkInCreate, db: Session = Depends(get_db),
 
 @router.get("/my", response_model=list[AppointmentOut])
 def my_appointments(db: Session = Depends(get_db), user: User = Depends(require_roles("patient"))):
-    """Patient ke apne saare tokens (naye pehle)."""
+    """All tokens of the patient (newest first)."""
     patient = db.scalar(select(Patient).where(Patient.user_id == user.id))
     if patient is None:
         return []
@@ -64,7 +64,7 @@ def list_appointments(doctor_id: int | None = Query(default=None),
                       day: date | None = Query(default=None, alias="date"),
                       db: Session = Depends(get_db),
                       user: User = Depends(require_roles("doctor", "reception", "admin"))):
-    """Staff ke liye tokens ki list (default: aaj). Doctor sirf apne patients dekhta hai."""
+    """Token list for staff (default: today). A doctor sees only their own patients."""
     if user.role == "doctor":
         doctor = db.scalar(select(Doctor).where(Doctor.user_id == user.id))
         if doctor is None:
@@ -90,7 +90,7 @@ def list_appointments(doctor_id: int | None = Query(default=None),
 @router.post("/{appointment_id}/cancel", response_model=AppointmentOut)
 def cancel_appointment(appointment_id: int, db: Session = Depends(get_db),
                        user: User = Depends(get_current_user)):
-    """Patient apna token cancel kar sakta hai; reception/admin kisi ka bhi."""
+    """A patient can cancel their own token; reception and admin can cancel any token."""
     appt = db.get(Appointment, appointment_id)
     if appt is None:
         raise HTTPException(status_code=404, detail="Appointment not found.")

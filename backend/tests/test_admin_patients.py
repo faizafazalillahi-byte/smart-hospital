@@ -14,7 +14,7 @@ def test_admin_sees_only_own_hospital_patients(client, db, world):
 
 
 def test_walkin_visits_are_separate_records(client, world):
-    """Walk-in ka account nahi hota: har token naya patient record banata hai. Ye known limitation hai."""
+    """Walk-ins have no account: each token creates a new patient record. This is a known limitation."""
     walk_in(client, world, "Same Name", doctor="d1")
     walk_in(client, world, "Same Name", doctor="d1")
     rows = client.get("/admin/patients", headers=world["admin"]).json()

@@ -1,4 +1,4 @@
-"""Token booking ka shared logic (online patient aur walk-in dono yahi use karte hain)."""
+"""Shared token booking logic (online patients and walk-ins both use it)."""
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
@@ -23,7 +23,7 @@ def get_day_schedules(db: Session, doctor_id: int, day: date):
 
 
 def count_booked(db: Session, doctor_id: int, day: date) -> int:
-    """Cancel ke baghair kitne tokens ban chuke hain."""
+    """How many tokens have been made, without considering cancellation."""
     return db.scalar(
         select(func.count(Appointment.id)).where(
             Appointment.doctor_id == doctor_id,
@@ -34,7 +34,7 @@ def count_booked(db: Session, doctor_id: int, day: date) -> int:
 
 
 def check_bookable(db: Session, doctor: Doctor, day: date):
-    """(can_book, message, schedules, capacity, booked) wapas karta hai."""
+    """Returns (can_book, message, schedules, capacity, booked)."""
     schedules = get_day_schedules(db, doctor.id, day)
     capacity = sum(s.max_patients for s in schedules)
     booked = count_booked(db, doctor.id, day)
@@ -59,7 +59,7 @@ def check_bookable(db: Session, doctor: Doctor, day: date):
 
 
 def book_token(db: Session, patient: Patient, doctor_id: int, day: date, source: str) -> Appointment:
-    # Doctor row lock: do log ek saath booking karein to token number na takraye (PostgreSQL)
+    # Doctor row lock: if two people book at the same time, token numbers must not clash (PostgreSQL)
     doctor = db.scalar(select(Doctor).where(Doctor.id == doctor_id).with_for_update())
     if doctor is None:
         raise HTTPException(status_code=404, detail="Doctor not found.")
@@ -79,7 +79,7 @@ def book_token(db: Session, patient: Patient, doctor_id: int, day: date, source:
     if duplicate:
         raise HTTPException(status_code=400, detail="You already have a token with this doctor for this day.")
 
-    # Cancelled tokens bhi ginte hain, taake token number dobara use na ho
+    # Cancelled tokens are counted too, so a token number is never reused
     last_token = db.scalar(
         select(func.max(Appointment.token_no)).where(
             Appointment.doctor_id == doctor_id,

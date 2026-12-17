@@ -4,7 +4,7 @@ import ReceptionPanel from "./ReceptionPanel.jsx";
 import AdminPanel from "./AdminPanel.jsx";
 import PlatformPanel from "./PlatformPanel.jsx";
 
-// Role ke hisaab se sahi panel: doctor, reception, hospital admin, ya platform admin (sab hospitals)
+// The right panel by role: doctor, reception, hospital admin, or platform admin (all hospitals)
 export default function StaffHome() {
   const { user } = useAuth();
 

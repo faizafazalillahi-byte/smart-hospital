@@ -13,7 +13,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Pehle se login ho to seedha apne page par
+  // If already logged in, go straight to your page
   if (user) return <Navigate to={homeFor(user.role)} replace />;
 
   async function handleSubmit(e) {

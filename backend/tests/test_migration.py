@@ -1,4 +1,4 @@
-"""Purane database (hospital wale columns ke baghair) ko naye schema par laana. Data kisi bhi surat me na mite."""
+"""Bring an old database (without the hospital columns) to the new schema. Data must never be lost."""
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
@@ -33,7 +33,7 @@ def test_old_database_gets_new_columns_and_keeps_data(tmp_path):
         "users.hospital_id", "doctors.hospital_id", "resources.hospital_id",
         "doctors.notice", "doctors.notice_at", "doctors.specialization",
     }
-    # appointments table is fixture me nahi thi, to create_all usay naye column ke saath banata hai
+    # the appointments table was not in the fixture, so create_all creates it with the new column
     from sqlalchemy import inspect as _inspect
     assert "late_eta_minutes" in [c["name"] for c in _inspect(engine).get_columns("appointments")]
     assert result["backfilled"] is True
@@ -42,7 +42,7 @@ def test_old_database_gets_new_columns_and_keeps_data(tmp_path):
         assert db.get(User, 1).name == "Old Admin" and db.get(User, 3).name == "Old Patient"
         assert db.get(Resource, 1).name == "Bed 1"
         assert db.get(Doctor, 1).avg_consult_minutes == 10
-        # purane staff aur doctor ko ek default hospital mil gaya, patient ko nahi
+        # old staff and doctors got a default hospital; patients did not
         hospital = db.get(Hospital, 1)
         assert hospital is not None and hospital.name == "Main Hospital"
         assert db.get(User, 1).hospital_id == 1 and db.get(User, 2).hospital_id == 1

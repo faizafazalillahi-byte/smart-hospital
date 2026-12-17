@@ -13,14 +13,14 @@ def order(client, headers):
 
 def test_rules_unit():
     vitals = dict(heart_rate=88, bp_systolic=120, bp_diastolic=80, temperature=36.8, spo2=98, pain_level=2)
-    assert rule_floor(35, vitals, [])[0] == 4                                         # koi rule nahi
-    assert rule_floor(35, {**vitals, "spo2": 82}, [])[0] == 1                         # bohat kam oxygen
+    assert rule_floor(35, vitals, [])[0] == 4                                         # no rule
+    assert rule_floor(35, {**vitals, "spo2": 82}, [])[0] == 1                         # very low oxygen
     assert rule_floor(35, {**vitals, "spo2": 90}, [])[0] == 2
     assert rule_floor(50, vitals, ["chest_pain"])[0] == 2
-    assert rule_floor(5, {**vitals, "heart_rate": 150}, [])[0] == 4                   # bachche ke liye normal
-    assert rule_floor(35, {**vitals, "heart_rate": 155}, [])[0] == 1                  # bade ke liye khatarnak
+    assert rule_floor(5, {**vitals, "heart_rate": 150}, [])[0] == 4                   # normal for a child
+    assert rule_floor(35, {**vitals, "heart_rate": 155}, [])[0] == 1                  # dangerous for an adult
     reasons = rule_floor(30, {**vitals, "spo2": 82}, [])[1]
-    assert len([r for r in reasons if "Oxygen" in r]) == 1                            # ek vital ki ek hi wajah
+    assert len([r for r in reasons if "Oxygen" in r]) == 1                            # one reason per vital
     assert "Low oxygen (91%)" in abnormal_findings(35, {**vitals, "spo2": 91})
 
 
@@ -30,7 +30,7 @@ def test_critical_patient_jumps_the_queue(client, world):
     assert r.status_code == 200
     body = r.json()
     assert body["priority"] == 1 and body["label"] == "Critical" and body["rule_label"] == "Critical"
-    assert body["method"] == "rules"                                                  # test me AI model band hai
+    assert body["method"] == "rules"                                                  # the AI model is off in the test
     assert order(client, world["doc1"])[0] == (third["token_no"], 1)
     assert client.post("/queue/call-next", headers=world["doc1"]).json()["token_no"] == third["token_no"]
 
@@ -38,11 +38,11 @@ def test_critical_patient_jumps_the_queue(client, world):
 def test_without_model_untriaged_default_is_medium_and_normal_stays_medium(client, world):
     appt = walk_in(client, world)
     r = client.post("/triage", json={"appointment_id": appt["id"], **NORMAL}, headers=world["rec"]).json()
-    assert r["priority"] == 3 and r["model_priority"] is None                         # bina buniyad ke Low nahi
+    assert r["priority"] == 3 and r["model_priority"] is None                         # not Low without a basis
 
 
 @pytest.mark.parametrize("change", [
-    {"bp_systolic": 70, "bp_diastolic": 90},          # neeche wala BP zyada
+    {"bp_systolic": 70, "bp_diastolic": 90},          # lower BP is high
     {"spo2": 120}, {"heart_rate": 5}, {"pain_level": 11}, {"temperature": 60}, {"symptoms": ["not_a_symptom"]},
 ])
 def test_triage_input_validation(client, world, change):
@@ -56,7 +56,7 @@ def test_triage_permissions_and_state(client, world):
     body = {"appointment_id": appt["id"], **NORMAL}
     assert client.post("/triage", json=body, headers=world["patient"]).status_code == 403
     assert client.post("/triage", json=body).status_code == 401
-    assert client.post("/triage", json=body, headers=world["doc2"]).status_code == 403    # dusre doctor ka patient
+    assert client.post("/triage", json=body, headers=world["doc2"]).status_code == 403    # another doctor's patient
     assert client.post("/triage", json={**body, "appointment_id": 9999}, headers=world["rec"]).status_code == 404
     client.post("/queue/call-next", headers=world["doc1"])
     client.post(f"/queue/{appt['id']}/complete", headers=world["doc1"])
@@ -68,7 +68,7 @@ def test_override_needs_reason_and_is_audited(client, world):
     path = f"/triage/{b['id']}/override"
     assert client.post(path, json={"priority": 2, "reason": "x"}, headers=world["doc1"]).status_code == 422
     assert client.post(path, json={"priority": 2, "reason": "Seene me bechaini"}, headers=world["doc1"]).status_code == 200
-    assert order(client, world["doc1"])[0][0] == b["token_no"]                         # High pehle aa gaya
+    assert order(client, world["doc1"])[0][0] == b["token_no"]                         # High came first
     history = client.get(f"/triage/{b['id']}", headers=world["rec"]).json()["history"]
     assert history[-1]["kind"] == "override" and history[-1]["by"] == "Dr One" and "bechaini" in history[-1]["note"]
     assert client.post(f"/triage/{a['id']}/override", json={"priority": 1, "reason": "test test"},

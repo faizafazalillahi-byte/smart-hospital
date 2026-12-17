@@ -11,7 +11,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
-    """Har protected API me token check karke current user deta hai."""
+    """Checks the token on every protected API and returns the current user."""
     error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Your session is invalid or has expired. Please log in again.",
@@ -30,7 +30,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
 
 
 def require_roles(*allowed_roles: str):
-    """Role-based access: sirf allowed roles ko API chalane deta hai."""
+    """Role-based access: only the allowed roles can run the API."""
     def checker(user: User = Depends(get_current_user)) -> User:
         if user.role not in allowed_roles:
             raise HTTPException(
@@ -38,5 +38,5 @@ def require_roles(*allowed_roles: str):
                 detail="You are not allowed to do this.",
             )
         return user
-    checker.allowed_roles = allowed_roles   # docs generate karne ke liye (generate_api_docs.py)
+    checker.allowed_roles = allowed_roles   # used to generate the docs (generate_api_docs.py)
     return checker

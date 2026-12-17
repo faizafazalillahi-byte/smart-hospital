@@ -34,12 +34,12 @@ def test_queue_moves_send_your_turn_and_turn_approaching_once(client, world):
     book_online(client, world["patient"], world["d1"])
     book_online(client, p2, world["d1"])
     book_online(client, p3, world["d1"])
-    client.post("/queue/call-next", headers=world["doc1"])             # pehla andar gaya
+    client.post("/queue/call-next", headers=world["doc1"])             # the first one went in
     assert kinds(client, world["patient"])[0] == "your_turn"
     assert "turn_approaching" in kinds(client, p2) and "turn_approaching" in kinds(client, p3)
     msg_p3 = next(n["message"] for n in notifs(client, p3) if n["kind"] == "turn_approaching")
     assert "2 patient(s) ahead" in msg_p3
-    # dobara call-next (pehle ko complete karke) me duplicate nahi banta
+    # calling next again (after completing the first) does not create a duplicate
     appt_first = client.get("/queue/today", headers=world["doc1"]).json()[0]
     client.post(f"/queue/{appt_first['id']}/complete", headers=world["doc1"])
     client.post("/queue/call-next", headers=world["doc1"])
@@ -62,17 +62,17 @@ def test_doctor_delay_notice_reaches_patients_and_own_staff_only(client, db, wor
     h2 = make_hospital(db, name="Other Clinic")
     make_user(db, "Rec Other", "recx@t.com", "reception", h2.id)
     rec_other = login(client, "recx@t.com")
-    # doosre hospital ka reception ya patient notice nahi de sakta
+    # a reception or patient of another hospital cannot post a notice
     body = {"kind": "delay", "message": "Doctor is 30 minutes late today."}
     assert client.post(f"/doctors/{world['d1']}/notice", json=body, headers=rec_other).status_code == 403
     assert client.post(f"/doctors/{world['d1']}/notice", json=body, headers=world["patient"]).status_code == 403
-    # apna reception / doctor de sakta hai
+    # their own reception / doctor can
     r = client.post(f"/doctors/{world['d1']}/notice", json=body, headers=world["rec"])
     assert r.status_code == 200 and r.json()["notice"] == "Doctor is 30 minutes late today."
     assert "doctor_delay" in kinds(client, world["patient"])
     assert "doctor_delay" in kinds(client, world["rec"])
     assert client.get("/notifications/unread-count", headers=world["rec"]).json()["unread"] >= 1
-    assert "doctor_delay" not in kinds(client, rec_other)                       # doosre hospital ko nahi
+    assert "doctor_delay" not in kinds(client, rec_other)                       # not to the other hospital
     assert client.get(f"/doctors/{world['d1']}").json()["notice"] == "Doctor is 30 minutes late today."
     assert client.delete(f"/doctors/{world['d1']}/notice", headers=world["doc1"]).json()["notice"] is None
     assert client.post(f"/doctors/{world['d1']}/notice", json={"kind": "x", "message": "bad kind"},
@@ -101,14 +101,14 @@ def test_late_arrival_notifies_staff_and_validates(client, world):
 def test_feedback_only_after_completion_once_and_by_owner(client, world):
     appt = book_online(client, world["patient"], world["d1"])
     body = {"appointment_id": appt["id"], "rating": 5, "comment": "Very polite doctor"}
-    assert client.post("/feedback", json=body, headers=world["patient"]).status_code == 400   # abhi complete nahi
+    assert client.post("/feedback", json=body, headers=world["patient"]).status_code == 400   # not completed yet
     client.post("/queue/call-next", headers=world["doc1"])
     client.post(f"/queue/{appt['id']}/complete", headers=world["doc1"])
     stranger = register_patient(client, "Stranger", "stranger@t.com")
     assert client.post("/feedback", json=body, headers=stranger).status_code == 403
     assert client.post("/feedback", json={**body, "rating": 6}, headers=world["patient"]).status_code == 422
     assert client.post("/feedback", json=body, headers=world["patient"]).status_code == 201
-    assert client.post("/feedback", json=body, headers=world["patient"]).status_code == 400  # dobara nahi
+    assert client.post("/feedback", json=body, headers=world["patient"]).status_code == 400  # not again
     assert client.get(f"/feedback/doctor/{world['d1']}").json() == {"doctor_id": world["d1"], "count": 1, "average": 5.0}
     summary = client.get("/feedback/summary", headers=world["admin"]).json()
     assert summary["count"] == 1 and summary["recent_comments"][0]["comment"] == "Very polite doctor"

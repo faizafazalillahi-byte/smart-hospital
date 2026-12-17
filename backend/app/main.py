@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import models  # noqa: F401  (tables register hone ke liye)
+from . import models  # noqa: F401  (so that the tables are registered)
 from .database import engine
 from .migrate import ensure_schema
 from .routers import (admin, analytics, appointments, auth, departments, doctors, feedback, hospitals, notifications,
@@ -12,14 +12,14 @@ from .routers import (admin, analytics, appointments, auth, departments, doctors
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Nayi tables aur nayi columns server shuru hote hi khud ban jati hain, purana data salamat rehta hai.
+    # New tables and columns are created automatically when the server starts; existing data is kept.
     ensure_schema(engine)
     yield
 
 
 app = FastAPI(title="Smart Hospital Queue System", lifespan=lifespan)
 
-# React frontend (Vite) ko backend se baat karne ki ijazat
+# Allow the React frontend (Vite) to talk to the backend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],

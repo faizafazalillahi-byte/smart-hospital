@@ -1,16 +1,16 @@
 """
 Triage (urgency) model: training, muqabla aur save.
 
-Model patient ki umar, vitals aur alamaat dekh kar priority batata hai:
+The model gives the priority from the patient's age, vitals and symptoms:
   1 = Critical, 2 = High, 3 = Medium, 4 = Low.
 
-Is me 3 cheezein khaas hain:
-  1. Ghalti ki qeemat barabar nahi: Critical patient ko Low samajhna, Low ko Medium samajhne se bohat bura hai.
-     Is liye model ke probabilities se "kam se kam nuqsan" wala faisla kiya jata hai (cost matrix).
-  2. Model ke upar SAFETY RULES hain (backend/app/services/triage_rules.py). Final = zyada urgent (model, rules).
-  3. Hum "accuracy" se zyada Critical ki RECALL aur UNDER-TRIAGE (zyada urgent patient ko kam urgent samajhna) dekhte hain.
+There are 3 special features:
+  1. Mistakes do not cost the same: calling a Critical patient Low is much worse than calling a Low patient Medium.
+     So the decision uses the model's probabilities to choose the "lowest loss" priority (cost matrix).
+  2. There are SAFETY RULES on top of the model (backend/app/services/triage_rules.py). Final = the more urgent of (model, rules).
+  3. We look at the RECALL of Critical patients and at UNDER-TRIAGE (calling a patient less urgent than they are), more than at "accuracy".
 
-Chalane ka tareeqa:   python train_triage_model.py
+How to run:   python train_triage_model.py
 """
 import json
 import sys
@@ -41,7 +41,7 @@ DATA_PATH = HERE / "data" / "triage_patients.csv"
 MODEL_PATH = HERE / "trained_models" / "triage_model.joblib"
 REPORT_DIR = HERE / "reports"
 
-SYMPTOM_KEYS = list(SYMPTOMS)   # backend ke rules file se, taake training aur backend ki list hamesha ek jaisi rahe
+SYMPTOM_KEYS = list(SYMPTOMS)   # from the backend rules file, so training and the backend always use the same list
 FEATURES = ["age", "heart_rate", "bp_systolic", "bp_diastolic", "temperature", "spo2", "pain_level"] + SYMPTOM_KEYS
 TARGET = "priority"
 CLASSES = [1, 2, 3, 4]
@@ -49,9 +49,9 @@ SEED = 42
 
 
 def make_cost_matrix():
-    """cost[sach][andaza]. Sahi andaza = 0.
-    Kam urgent samajhna (under-triage) mehnga hai, sach jitna zyada urgent ho utna mehnga.
-    Zyada urgent samajhna (over-triage) sasta hai: sirf thora waqt ka zaya."""
+    """cost[actual][predicted]. A correct prediction = 0.
+    Under-triage (calling a patient less urgent) is expensive; the more urgent the real case, the more expensive.
+    Over-triage (calling a patient more urgent) is cheap: only a little time is wasted."""
     under_weight = {1: 10, 2: 5, 3: 2}
     cost = np.zeros((4, 4))
     for t in CLASSES:
@@ -67,8 +67,8 @@ COST = make_cost_matrix()
 
 
 def decide(proba, cost=COST):
-    """Probabilities se wo priority jis ka expected nuqsan sab se kam ho."""
-    expected = proba @ cost            # (n, 4): har andaze ka expected cost
+    """The priority with the lowest expected loss, from the probabilities."""
+    expected = proba @ cost            # (n, 4): expected cost for each estimate
     return np.array(CLASSES)[expected.argmin(axis=1)]
 
 
@@ -96,7 +96,7 @@ def evaluate(y_true, y_pred):
         "high_recall": float(rec[1]),
         "under_triage_%": float(100 * (y_pred > y_true).mean()),
         "over_triage_%": float(100 * (y_pred < y_true).mean()),
-        "severe_missed_%": float(100 * (y_pred[severe] >= 3).mean()),   # Critical/High jinhe Medium ya Low kaha gaya
+        "severe_missed_%": float(100 * (y_pred[severe] >= 3).mean()),   # Critical/High patients who were called Medium or Low
         "mean_cost": cost,
         "confusion": cm.tolist(),
         "per_class_recall": {PRIORITY_LABELS[c]: float(r) for c, r in zip(CLASSES, rec)},
@@ -118,16 +118,16 @@ def candidates():
 
 def main():
     if not DATA_PATH.exists():
-        sys.exit("Dataset nahi mila. Pehle chalayein:  python generate_triage_dataset.py")
+        sys.exit("Dataset not found. Run first:  python generate_triage_dataset.py")
     df = pd.read_csv(DATA_PATH)
     print(f"Dataset: {len(df):,} patients")
 
-    # Stratified split (har class ka barabar hissa): train 60%, validation 20%, test 20%
+    # Stratified split (equal share of each class): train 60%, validation 20%, test 20%
     trainval, test = train_test_split(df, test_size=0.20, stratify=df[TARGET], random_state=SEED)
     train, val = train_test_split(trainval, test_size=0.25, stratify=trainval[TARGET], random_state=SEED)
     print(f"Train: {len(train):,} | Validation: {len(val):,} | Test: {len(test):,}\n")
 
-    # ---- validation par muqabla (cost-sensitive faisle ke saath) ----
+    # ---- comparison on validation (with the cost-sensitive decision) ----
     rows, fitted = [], {}
     for name, pipe in candidates().items():
         pipe.fit(train[FEATURES], train[TARGET])
@@ -139,15 +139,15 @@ def main():
                      "cost_accuracy": m_cost["accuracy"], "cost_critical_recall": m_cost["critical_recall"],
                      "cost_mean_cost": m_cost["mean_cost"]})
     comparison = pd.DataFrame(rows)
-    print("=== Validation par muqabla (mean_cost kam = behtar) ===")
+    print("=== Comparison on validation (lower mean_cost = better) ===")
     print(comparison.round(3).to_string(index=False))
     best_name = comparison.sort_values("cost_mean_cost").iloc[0]["model"]
-    print(f"\nValidation par sab se behtar: {best_name}")
+    print(f"\nBest on validation: {best_name}")
 
-    # ---- best ko train+validation par dobara train ----
+    # ---- retrain the best on train+validation ----
     final = candidates()[best_name].fit(trainval[FEATURES], trainval[TARGET])
 
-    # ---- test: sab variants ----
+    # ---- test: all variants ----
     proba = final.predict_proba(test[FEATURES])
     y = test[TARGET].to_numpy()
     p_argmax = np.array(CLASSES)[proba.argmax(axis=1)]
@@ -155,8 +155,8 @@ def main():
     p_final, floors = apply_rules(test, p_cost)
     p_rules_only = np.where(floors < 4, floors, 3)      # rule lage to wo, warna Medium (untriaged jaisa)
     variants = {
-        "Sab Medium (abhi ka system)": np.full(len(y), 3),
-        "Sirf safety rules": p_rules_only,
+        "All Medium (current system)": np.full(len(y), 3),
+        "Safety rules only": p_rules_only,
         "Model (argmax)": p_argmax,
         "Model (cost-sensitive)": p_cost,
         "Model + safety rules (FINAL)": p_final,
@@ -167,11 +167,11 @@ def main():
                           for n, m in results.items()}).T
     show = table[["accuracy", "macro_f1", "critical_recall", "high_recall", "under_triage_%", "over_triage_%",
                   "severe_missed_%", "mean_cost"]]
-    print("\n=== TEST result (model ne ye data kabhi nahi dekha) ===")
+    print("\n=== TEST result (the model never saw this data) ===")
     print(show.round(3).to_string())
 
     fin = results["Model + safety rules (FINAL)"]
-    print("\n=== Final system ka confusion matrix (qatar = asal, column = andaza) ===")
+    print("\n=== Confusion matrix of the final system (row = actual, column = predicted) ===")
     print(pd.DataFrame(fin["confusion"], index=[f"asal {PRIORITY_LABELS[c]}" for c in CLASSES],
                        columns=[PRIORITY_LABELS[c] for c in CLASSES]).to_string())
     print("\nPer-class recall (final):", {k: round(v, 3) for k, v in fin["per_class_recall"].items()})
@@ -180,11 +180,11 @@ def main():
     # Critical jo chhoot gaye: kyun?
     missed = test[(y == 1) & (p_final >= 2)]
     print(f"\nCritical patients jo chhoot gaye (High/Medium/Low kaha gaya): {len(missed)} / {int((y == 1).sum())} "
-          f"(inme se {int((missed[SYMPTOM_KEYS].sum(axis=1) == 0).sum())} me koi bhi alamat tick nahi thi)")
+          f"(of these, {int((missed[SYMPTOM_KEYS].sum(axis=1) == 0).sum())} had no symptom ticked)")
 
-    # ---- safety rules ka asal faida ----
-    # (1) sab se khatarnak ghalti: asal Critical ko Medium ya Low kehna
-    # (2) agar model kharab ho jaye (maslan bug ki wajah se aadhe cases me "Low" kahe) to rules kitna bachate hain
+    # ---- real benefit of the safety rules ----
+    # (1) the most dangerous mistake: calling an actual Critical patient Medium or Low
+    # (2) if the model is broken (for example a bug makes it say "Low" for half the cases), how much the rules save
     crit = y == 1
     worst_model = float(100 * (p_cost[crit] >= 3).mean())
     worst_final = float(100 * (p_final[crit] >= 3).mean())
@@ -192,7 +192,7 @@ def main():
     broken_rules, _ = apply_rules(test, broken)
     worst_broken = float(100 * (broken[crit] >= 3).mean())
     worst_broken_rules = float(100 * (broken_rules[crit] >= 3).mean())
-    print("\n=== Safety rules ka asal faida (asal Critical ko Medium/Low kehna) ===")
+    print("\n=== Real benefit of the safety rules (real Critical patients called Medium/Low) ===")
     print(f"  Model akela:                      {worst_model:.2f}%")
     print(f"  Model + safety rules (FINAL):     {worst_final:.2f}%")
     print(f"  Kharab model (50% cases me Low):  {worst_broken:.1f}%")
@@ -203,7 +203,7 @@ def main():
     imp = permutation_importance(final, sample[FEATURES], sample[TARGET], n_repeats=3, random_state=SEED,
                                  scoring="f1_macro", n_jobs=1)
     importance = pd.Series(imp.importances_mean, index=FEATURES).sort_values(ascending=False)
-    print("\n=== Feature importance (shuffle karne par macro-F1 kitna girta hai) ===")
+    print("\n=== Feature importance (how much macro-F1 drops when shuffled) ===")
     print(importance.round(3).head(8).to_string())
 
     # ---- graphs ----
@@ -245,7 +245,7 @@ def main():
         "sklearn_version": sklearn.__version__,
         "test_metrics_model_only": {k: v for k, v in results["Model (cost-sensitive)"].items() if not isinstance(v, (list, dict))},
         "test_metrics_final": {k: v for k, v in fin.items() if not isinstance(v, (list, dict))},
-        "disclaimer": "Synthetic data par train hua. Clinically validate nahi. Sirf decision support.",
+        "disclaimer": "Trained on synthetic data. Not clinically validated. Decision support only.",
     }, MODEL_PATH, compress=3)
     (REPORT_DIR / "triage_metrics.json").write_text(json.dumps({
         "best_model": best_name, "cost_matrix": COST.tolist(), "test": results,

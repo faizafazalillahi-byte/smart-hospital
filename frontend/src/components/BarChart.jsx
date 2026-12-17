@@ -1,5 +1,5 @@
-// Sada bar chart (koi library nahi). items: [{label, value, value2?, title?}]
-// value = bari (halki) bar, value2 = us ke andar ka hissa (gehra)
+// Simple bar chart (no library). items: [{label, value, value2?, title?}]
+// value = the full (light) bar, value2 = the part inside it (dark)
 export default function BarChart({ items, height = 150, testId }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return (

@@ -5,7 +5,7 @@ def test_admin_edits_specialization_within_own_hospital(client, db, world):
     r = client.patch(f"/doctors/{world['d1']}", json={"specialization": "  Heart care "}, headers=world["admin"])
     assert r.status_code == 200 and r.json()["specialization"] == "Heart care"
     r = client.patch(f"/doctors/{world['d1']}", json={"specialization": ""}, headers=world["admin"])
-    assert r.json()["specialization"] is None                       # khali = hata do
+    assert r.json()["specialization"] is None                       # empty = remove it
     h2 = make_hospital(db, name="Other Clinic")
     make_user(db, "Admin Other", "adminz@t.com", "admin", h2.id)
     other = login(client, "adminz@t.com")

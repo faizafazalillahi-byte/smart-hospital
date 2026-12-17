@@ -1,8 +1,8 @@
-"""Hospitals ko demo ke liye database me daalta hai.
+"""Adds hospitals to the database for the demo.
 
-Har hospital ko ye milta hai: ek hospital row, ek room (OPD Room 1), teen beds, ek admin aur ek reception account,
-aur ek DEMO doctor (naam me 'Demo Doctor' likha hota hai, asli doctor nahi). Har din 08:00 se 23:00 tak timing.
-Emails aur passwords demo ke liye hain. Asli use se pehle inhein badal dein.
+Each hospital gets: one hospital row, one room (OPD Room 1), three beds, one admin and one reception account,
+and one DEMO doctor (the name includes 'Demo Doctor'; this is not a real doctor). Hours are 08:00 to 23:00 every day.
+The emails and passwords are for the demo. Change them before any real use.
 """
 import re
 from datetime import time

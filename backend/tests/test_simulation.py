@@ -1,5 +1,5 @@
-"""Queue simulation (ml/simulate_queue.py) ke tests: ye yaqeeni banate hain ke simulation sahi chal raha hai
-aur wahi queue ka usool istemal karta hai jo asli system karta hai."""
+"""Tests for the queue simulation (ml/simulate_queue.py): they make sure the simulation runs correctly
+and uses the same queue rule as the real system."""
 import sys
 from pathlib import Path
 
@@ -21,7 +21,7 @@ def patient(arrival, priority, age=30):
 
 
 def start_order(patients, policy):
-    """Patients ki wo tarteeb jis me unhein doctor ke paas bulaya gaya."""
+    """The order in which patients were called to the doctor."""
     wait, _ = sim.simulate_day(patients, DOCTOR, sim.POLICIES[policy], np.array([p["priority"] for p in patients]))
     starts = [p["arrival"] + w for p, w in zip(patients, wait)]
     return list(np.argsort(starts))
@@ -33,9 +33,9 @@ def test_fcfs_serves_in_arrival_order():
 
 
 def test_priority_queue_order_matches_the_app_rules():
-    # Doctor pehle patient me masroof; baqi teen line me lagte hain
+    # The doctor is busy with the first patient; the others wait in line
     patients = [patient(0, 3), patient(1, 4), patient(2, 1), patient(3, 3)]
-    # Critical pehle, phir Medium (token 3 -> score 33), phir Low (token 1 -> score 41): aging ki wajah se Low bhooka nahi marta
+    # Critical first, then Medium (token 3 -> score 33), then Low (token 1 -> score 41): aging stops the Low patient from starving
     assert start_order(patients, "D. Priority + AI triage") == [0, 2, 3, 1]
 
 
@@ -64,7 +64,7 @@ def run_policy(world, name):
     waits, truth = [], []
     for patients in days:
         t = np.array([p["priority"] for p in patients])
-        ai, _ = sim.ai_priorities(patients, use_model=False)          # sirf rules: test ko trained model ki zaroorat nahi
+        ai, _ = sim.ai_priorities(patients, use_model=False)          # rules only: the test does not need a trained model
         used = {"none": np.full(len(patients), 3), "oracle": t, "ai": ai}[policy["triage"]]
         w, _ = sim.simulate_day(patients, doctors, policy, used)
         waits.append(w); truth.append(t)
@@ -89,6 +89,6 @@ def test_priority_helps_critical_and_suggestion_helps_everyone(small_world):
     base, truth = run_policy(small_world, names[0])
     oracle, _ = run_policy(small_world, names[2])
     suggest, _ = run_policy(small_world, names[1])
-    assert oracle[truth == 1].mean() < base[truth == 1].mean() * 0.8        # Critical ka intezar kaafi kam
-    assert oracle[truth == 4].mean() > base[truth == 4].mean()              # qeemat: Low patient ka intezar zyada
-    assert suggest.mean() < base.mean()                                     # doctor ka mashwara sab ka intezar kam karta hai
+    assert oracle[truth == 1].mean() < base[truth == 1].mean() * 0.8        # Critical wait much lower
+    assert oracle[truth == 4].mean() > base[truth == 4].mean()              # the cost: Low patient wait is higher
+    assert suggest.mean() < base.mean()                                     # the doctor suggestion lowers everyone's wait

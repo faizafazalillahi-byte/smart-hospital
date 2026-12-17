@@ -1,22 +1,22 @@
 """
-Queue simulation: purana tareeqa (FCFS) vs naya system (AI triage + priority queue + doctor ka mashwara).
+Queue simulation: old way (FCFS) vs new system (AI triage + priority queue + doctor suggestion).
 
-Ek jaisi patient streams (same arrivals, same umar/vitals/alamaat, same consultation ka random waqt) par kai
-"policies" chalayi jati hain, taake farq sirf policy ka ho (common random numbers):
+The same patient stream (same arrivals, same age, vitals and symptoms, same random consultation times) is used for several
+"policies", so the difference comes only from the policy (common random numbers):
 
-  A. FCFS + patient khud doctor chunta hai (random)          <- purana tareeqa
-  B. FCFS + reception sab se kam intezar wala doctor batati hai
-  C. Priority queue + asal (sahi) triage + random doctor      <- "agar triage bilkul sahi ho" (upar ki hadd)
+  A. FCFS + patient picks the doctor (random)               <- old way
+  B. FCFS + reception suggests the doctor with the shortest wait
+  C. Priority queue + true (correct) triage + random doctor <- "if triage were perfect" (upper limit)
   D. Priority queue + AI triage (model + safety rules) + random doctor
-  E. Priority queue + AI triage + doctor ka mashwara           <- poora naya system
+  E. Priority queue + AI triage + doctor suggestion           <- full new system
 
-Priority queue ka usool wahi hai jo asli system me hai (backend/app/services/queue.py):
-Critical phir High (token ki tarteeb), phir Medium/Low ek score se (aging, taake Low bhooka na mare).
+The priority queue rule is the same as in the real system (backend/app/services/queue.py):
+Critical, then High (by token order), then Medium/Low by a score (aging, so Low patients do not wait forever).
 
-ZAROORI: ye SIMULATION hai, asli hospital nahi. Natija un assumptions par hai jo neeche likhi hain
-(report me "Assumptions" aur "Limitations" me zaroor likhein). Dataset ki tarah ye bhi sirf tareeqa dikhata hai.
+IMPORTANT: this is a SIMULATION, not a real hospital. The results depend on the assumptions listed below
+(list them under "Assumptions" and "Limitations" in the report). Like the dataset, this only shows the method.
 
-Chalane ka tareeqa:   python simulate_queue.py            (pehle triage model train hona chahiye, warna sirf rules se triage)
+How to run:   python simulate_queue.py            (the triage model should be trained first; otherwise triage uses only the rules)
 """
 import argparse
 import json
@@ -41,10 +41,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 MODEL_PATH = HERE / "trained_models" / "triage_model.joblib"
 REPORT_DIR = HERE / "reports"
-AGING_TOKENS = 10                      # backend/app/services/queue.py ke saath mela hua
+AGING_TOKENS = 10                      # matches backend/app/services/queue.py
 LABELS = ["Critical", "High", "Medium", "Low"]
 
-# Consultation ka waqt priority ke hisab se (Critical patient ko zyada waqt lagta hai). Assumption.
+# Consultation time depends on priority (Critical patients take longer). This is an assumption.
 PRIORITY_TIME_FACTOR = {1: 1.40, 2: 1.15, 3: 1.00, 4: 0.80}
 
 POLICIES = {
@@ -56,9 +56,9 @@ POLICIES = {
 }
 
 
-# ------------------------------------------------------------------ patients generate karna
+# ------------------------------------------------------------------ generate patients
 def make_days(n_days, seed):
-    """Har din ke patients (arrival waqt, department, umar, vitals, alamaat, asal priority, random numbers)."""
+    """Patients for each day (arrival time, department, age, vitals, symptoms, true priority, random numbers)."""
     rng = np.random.default_rng(seed)
     doctors = W.make_doctors(rng)
     depts = list(W.DEPARTMENTS)
@@ -85,7 +85,7 @@ def make_days(n_days, seed):
 
 
 def ai_priorities(patients, use_model=True):
-    """AI triage: model (cost-sensitive) + safety rules. Model na ho to sirf rules (rule na lage to Medium)."""
+    """AI triage: model (cost-sensitive) + safety rules. If there is no model, only the rules are used (if no rule applies, Medium)."""
     floors = np.array([rule_floor(p["age"], {k: p[k] for k in VITAL_KEYS}, [s for s in SYMPTOMS if p[s]])[0]
                        for p in patients])
     if use_model and MODEL_PATH.exists():
@@ -103,7 +103,7 @@ def sort_key(priority, token):
 
 
 def simulate_day(patients, doctors, policy, priorities):
-    """Ek din ek policy: har patient ka intezar (minute). priorities[i] = queue me istemal hone wali priority."""
+    """One day, one policy: each patient's wait (minutes). priorities[i] = the priority used in the queue."""
     by_dept = {}
     for d in doctors:
         by_dept.setdefault(d["department"], []).append(d["doctor_id"])
@@ -118,7 +118,7 @@ def simulate_day(patients, doctors, policy, priorities):
 
     import heapq
     for i, p in enumerate(patients):
-        heapq.heappush(events, (p["arrival"], 1, i))       # qism 1 = arrival, 0 = doctor tayyar (pehle)
+        heapq.heappush(events, (p["arrival"], 1, i))       # kind 1 = arrival, 0 = doctor ready (first)
 
     def start_next(doc, now):
         waiting = queue[doc]
@@ -148,7 +148,7 @@ def simulate_day(patients, doctors, policy, priorities):
         docs = by_dept[p["dept"]]
         if policy["assign"] == "random":
             doc = docs[min(int(p["u"] * len(docs)), len(docs) - 1)]
-        else:   # sab se kam intezar: (andar wala + waiting) x doctor ka likha hua average
+        else:   # shortest wait: (inside + waiting) x the doctor's configured average
             doc = min(docs, key=lambda d: ((len(queue[d]) + (1 if busy[d] else 0)) * info[d]["configured_avg"], d))
         queue[doc].append((token[doc], ref))
         token[doc] += 1
@@ -158,7 +158,7 @@ def simulate_day(patients, doctors, policy, priorities):
 
 
 def summarize(waits, true_pr, served_by, n_doctor_days):
-    """Ek policy ke saare dinon ka khulasa."""
+    """Summary of all days for one policy."""
     allw = np.concatenate(waits)
     pr = np.concatenate(true_pr)
     out = {
@@ -179,7 +179,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=200)
     ap.add_argument("--seed", type=int, default=2026)
-    ap.add_argument("--no-model", action="store_true", help="AI triage ki jagah sirf safety rules")
+    ap.add_argument("--no-model", action="store_true", help="use only safety rules instead of the AI triage")
     ap.add_argument("--out", default=str(REPORT_DIR))
     args = ap.parse_args()
 
@@ -203,12 +203,12 @@ def main():
         results[name] = summarize(waits, true_pr, served, args.days * len(doctors))
         day_means[name] = np.array([w.mean() for w in waits])
         crit_means[name] = np.array([w[t == 1].mean() if (t == 1).any() else np.nan for w, t in zip(waits, true_pr)])
-        # doctor ka bojh barabar hai?
+        # is the doctors' workload even?
         loads = [np.bincount(s, minlength=max(d["doctor_id"] for d in doctors) + 1)[1:] for s in served]
         results[name]["doctor_load_std"] = float(np.mean([l.std() for l in loads]))
         results[name]["_waits"] = np.concatenate(waits); results[name]["_true"] = np.concatenate(true_pr)
 
-    # paired farq (baseline A ke muqable), din ke hisab se
+    # paired difference (against baseline A), day by day
     base = list(POLICIES)[0]
     for name in POLICIES:
         d_all = day_means[name] - day_means[base]
@@ -223,13 +223,13 @@ def main():
     cols = ["mean_wait", "p90_wait", "mean_wait_Critical", "mean_wait_High", "mean_wait_Medium", "mean_wait_Low",
             "critical_seen_within_10_min_%"]
     table = pd.DataFrame({n: {c: results[n][c] for c in cols} for n in POLICIES}).T.round(1)
-    print("\n=== Average intezar (minute), 200 din ka average ===")
+    print("\n=== Average wait (minutes), average of 200 days ===")
     print(table.to_string())
-    print("\n=== Policy A (purana) ke muqable farq (minute, 95% confidence ke saath) ===")
+    print("\n=== Difference from policy A (old way), minutes, with 95% confidence ===")
     for n in list(POLICIES)[1:]:
         r = results[n]
         crit = f"{r['diff_critical_wait_vs_A']:+.1f} +/- {r['diff_critical_wait_vs_A_ci95']:.1f}" if r["diff_critical_wait_vs_A"] is not None else "-"
-        print(f"  {n:44s} sab ka average: {r['diff_mean_wait_vs_A']:+.1f} +/- {r['diff_mean_wait_vs_A_ci95']:.1f} | Critical ka: {crit}")
+        print(f"  {n:44s} overall average: {r['diff_mean_wait_vs_A']:+.1f} +/- {r['diff_mean_wait_vs_A_ci95']:.1f} | Critical: {crit}")
 
     # ---- save ----
     out = Path(args.out); out.mkdir(exist_ok=True, parents=True)

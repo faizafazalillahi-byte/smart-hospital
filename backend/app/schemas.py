@@ -6,7 +6,7 @@ from .services.triage_rules import SYMPTOMS as _SYMPTOMS
 
 
 class PatientRegister(BaseModel):
-    """Patient khud register karta hai (role hamesha 'patient' hota hai)."""
+    """The patient registers themselves (the role is always 'patient')."""
     name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     password: str = Field(min_length=6, max_length=64)
@@ -16,7 +16,7 @@ class PatientRegister(BaseModel):
 
 
 class StaffCreate(BaseModel):
-    """Sirf admin staff account banata hai."""
+    """Only admins create staff accounts."""
     name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     password: str = Field(min_length=6, max_length=64)
@@ -142,10 +142,10 @@ class AppointmentOut(BaseModel):
 
 # ---------------- Stage 4: Queue ----------------
 class QueueEntryOut(AppointmentOut):
-    position: Optional[int] = None        # waiting patients ke liye: 1 = agla number
-    triaged: Optional[bool] = None        # triage ho chuki hai?
-    est_low: Optional[int] = None         # AI range: kam se kam (minute)
-    est_high: Optional[int] = None        # AI range: zyada se zyada (minute)
+    position: Optional[int] = None        # for waiting patients: 1 = next
+    triaged: Optional[bool] = None        # has triage been done?
+    est_low: Optional[int] = None         # AI range: minimum (minutes)
+    est_high: Optional[int] = None        # AI range: maximum (minutes)
     est_method: Optional[str] = None      # "ai" ya "formula"
     patient_age: Optional[int] = None
     patient_gender: Optional[str] = None
@@ -263,14 +263,14 @@ class ResourceOut(BaseModel):
     name: str
     type: str
     status: str
-    doctor_name: Optional[str] = None      # room kis doctor ka hai
-    patient: Optional[dict] = None         # bed par kaun hai: {appointment_id, token_no, patient_name}
+    doctor_name: Optional[str] = None      # the doctor this room belongs to
+    patient: Optional[dict] = None         # who is on the bed: {appointment_id, token_no, patient_name}
 
 
 class DoctorUpdate(BaseModel):
     specialization: Optional[str] = Field(default=None, max_length=120)
     department_id: Optional[int] = None
-    room_id: Optional[int] = None          # null bhejein to room hat jata hai
+    room_id: Optional[int] = None          # send null to remove the room
     avg_consult_minutes: Optional[int] = Field(default=None, ge=1, le=120)
 
 

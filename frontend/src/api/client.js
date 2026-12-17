@@ -1,7 +1,7 @@
-// Backend se baat karne ka ek hi jagah. Har page isi file ke functions use karta hai.
+// The single place that talks to the backend. Every page uses the functions in this file.
 const BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-// WebSocket ka address (http -> ws)
+// WebSocket address (http -> ws)
 export const WS_URL = BASE_URL.replace(/^http/, "ws") + "/ws/queue";
 
 const TOKEN_KEY = "sh_token";
@@ -9,7 +9,7 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
-// Token expire ho jaye to AuthContext logout kar de (neeche set hota hai)
+// If the token expires, AuthContext logs out (set below)
 let onUnauthorized = null;
 export const setUnauthorizedHandler = (fn) => {
   onUnauthorized = fn;
@@ -22,7 +22,7 @@ export class ApiError extends Error {
   }
 }
 
-// FastAPI errors ko seedhi insani zubaan me badalta hai
+// Turns FastAPI errors into a plain readable message
 function errorMessage(data, status) {
   const detail = data && data.detail;
   if (typeof detail === "string") return detail;
@@ -64,7 +64,7 @@ async function request(path, { method = "GET", body, form, auth = true } = {}) {
   try {
     data = await res.json();
   } catch {
-    /* khali jawab */
+    /* empty response */
   }
 
   if (!res.ok) {

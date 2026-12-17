@@ -1,23 +1,23 @@
 """
 Synthetic TRIAGE dataset generator.
 
-Har row ek patient hai: umar, vitals (dhadkan, BP, bukhar, oxygen, dard), alamaat (symptom flags) aur
-"asal priority" (1 Critical, 2 High, 3 Medium, 4 Low).
+Each row is one patient: age, vitals (heart rate, BP, temperature, oxygen, pain), symptoms (flags) and
+"true priority" (1 Critical, 2 High, 3 Medium, 4 Low).
 
-Kaise banta hai: pehle patient ki asal priority chuni jati hai, phir us ke hisab se vitals aur alamaat
-draw hoti hain. Haqeeqat se qareeb rakhne ke liye:
-  * classes aapas me OVERLAP karti hain (Medium aur High ke vitals milte julte hain)
-  * 12% Critical patients ke vitals normal dikhte hain (jaise shuru ka heart attack ya stroke), unki pehchan
-    sirf alamaat se ho sakti hai, aur kuch ki to kisi se nahi (jo hamesha chhoot jayen ge)
-  * 6% Low patients ke vitals kharab hote hain (ghabrahat, bukhar) magar khatra nahi
-  * 8% labels me nurses/doctors ka ikhtilaf (label ek darje upar ya neeche)
-  * bachon (12 saal se kam) ki dhadkan zyada aur BP kam hoti hai
+How it is built: first the patient's true priority is chosen, then vitals and symptoms are
+drawn to match it. To stay close to reality:
+  * classes OVERLAP (the vitals of Medium and High patients look similar)
+  * 12% of Critical patients have normal-looking vitals (such as an early heart attack or stroke), so they
+    can only be found from symptoms, and some cannot be found at all (these are always missed)
+  * 6% of Low patients have abnormal vitals (anxiety, fever) but no real danger
+  * 8% of labels disagree between nurses and doctors (one level higher or lower)
+  * children (under 12) have a higher heart rate and lower BP
 
-ZAROORI: ye SYNTHETIC data hai, asli patients ka nahi, aur clinically validate nahi hua. Model ka accuracy
-sirf is simulation par hai. Report me ye clearly likhein. Asli use ke liye hospital ka asal data aur
-doctors ki validation chahiye.
+IMPORTANT: this is SYNTHETIC data, not real patients, and it is not clinically validated. The model's accuracy
+applies only to this simulation. State this clearly in the report. For real use, real hospital data and
+validation by doctors are needed.
 
-Chalane ka tareeqa:   python generate_triage_dataset.py
+How to run:   python generate_triage_dataset.py
 """
 import argparse
 from pathlib import Path
@@ -28,7 +28,7 @@ import pandas as pd
 SYMPTOM_KEYS = ["chest_pain", "shortness_of_breath", "severe_bleeding", "altered_consciousness",
                 "stroke_signs", "seizure", "severe_abdominal_pain", "injury", "persistent_vomiting"]
 
-# Har symptom ke hone ka imkaan, class (1..4) ke hisab se
+# Chance of each symptom, by class (1..4)
 SYMPTOM_PROB = {
     "chest_pain":            {1: 0.35, 2: 0.22, 3: 0.06,  4: 0.02},
     "shortness_of_breath":   {1: 0.45, 2: 0.25, 3: 0.08,  4: 0.02},
@@ -42,7 +42,7 @@ SYMPTOM_PROB = {
 }
 RED_FLAGS = ["chest_pain", "shortness_of_breath", "altered_consciousness", "stroke_signs", "seizure"]
 
-# Class ka prior, umar ke hisab se: (Critical, High, Medium, Low)
+# Class prior by age: (Critical, High, Medium, Low)
 PRIORS = {
     "child":   [0.04, 0.14, 0.34, 0.48],
     "adult":   [0.06, 0.18, 0.34, 0.42],
@@ -60,10 +60,10 @@ def draw_age(rng):
 
 
 def draw_vitals(rng, cls, age):
-    """Class (1..4) ke hisab se vitals."""
+    """Vitals by class (1..4)."""
     if cls == 1:
         hr = rng.normal(122, 24)
-        sbp = rng.normal(82, 14) if rng.random() < 0.65 else rng.normal(200, 22)   # kam BP (shock) ya bohat zyada
+        sbp = rng.normal(82, 14) if rng.random() < 0.65 else rng.normal(200, 22)   # low BP (shock) or very high BP
         temp, spo2, pain = rng.normal(37.9, 1.3), rng.normal(86, 6), rng.normal(7, 2.5)
     elif cls == 2:
         hr, sbp = rng.normal(100, 16), rng.normal(135, 28)
@@ -74,7 +74,7 @@ def draw_vitals(rng, cls, age):
     else:
         hr, sbp = rng.normal(76, 10), rng.normal(121, 12)
         temp, spo2, pain = rng.normal(36.9, 0.35), rng.normal(98, 0.9), rng.normal(2, 1.7)
-    if age < 12:                      # bachon me dhadkan zyada, BP kam
+    if age < 12:                      # children: higher heart rate, lower BP
         hr += 25
         sbp -= 18
     dbp = sbp * 0.62 + rng.normal(0, 8)
@@ -101,12 +101,12 @@ def make_patient(rng):
 
     if cls == 1 and rng.random() < 0.12:          # Critical magar vitals normal (chhupa hua)
         vitals_cls = 3
-        if rng.random() < 0.85:                   # zyada tar me koi red-flag alamat zaroor hoti hai
+        if rng.random() < 0.85:                   # most have at least one red-flag symptom
             for k in symptoms:
                 if k in RED_FLAGS:
                     symptoms[k] = 0
             symptoms[str(rng.choice(RED_FLAGS))] = 1
-        else:                                     # baqi me kuch bhi nazar nahi aata (pakadna na-mumkin)
+        else:                                     # the rest show nothing (impossible to detect)
             for k in RED_FLAGS:
                 symptoms[k] = 0
     elif cls == 4 and rng.random() < 0.06:        # Low magar vitals kharab (ghabrahat, bukhar)
@@ -115,7 +115,7 @@ def make_patient(rng):
     row = {"age": age, **draw_vitals(rng, vitals_cls, age), **symptoms}
 
     label = cls
-    if rng.random() < 0.08:                       # nurses/doctors ka ikhtilaf: ek darja upar ya neeche
+    if rng.random() < 0.08:                       # nurse/doctor disagreement: one level higher or lower
         label = cls + (1 if cls == 1 else -1 if cls == 4 else int(rng.choice([-1, 1])))
     row["priority"] = label
     return row

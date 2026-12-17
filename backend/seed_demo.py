@@ -1,7 +1,7 @@
-"""Demo data: 2 hospitals (har ek ke apne doctors, rooms, beds, admin, reception) aur ek platform admin.
-Sirf testing/demo ke liye. Dobara chalane se duplicate nahi banta, aur purane database ko bhi theek kar deta hai.
+"""Demo data: 2 hospitals (each with its own doctors, rooms, beds, admin and reception) and one platform admin.
+For testing and demo only. Running it again does not create duplicates, and it also repairs an old database.
 
-Demo hospitals ke naam sirf placeholder hain (asli hospitals ke naam nahi).
+The demo hospital names are placeholders only (not real hospitals).
 """
 from datetime import time
 
@@ -19,7 +19,7 @@ DOCTOR_PASSWORD = "doctor123"
 
 DEPARTMENTS = ["General Medicine", "Cardiology", "Pediatrics", "Orthopedics"]
 
-# (naam, email, department, room, hospital) — hospital "A" ya "B"
+# (name, email, department, room, hospital) — hospital "A" or "B"
 DOCTORS = [
     ("Dr. Ahmed Khan", "ahmed@hospital.com", "General Medicine", "OPD Room 1", "A"),
     ("Dr. Sara Malik", "sara@hospital.com", "Cardiology", "OPD Room 2", "A"),
@@ -39,7 +39,7 @@ BEDS = {"A": 5, "B": 2}
 ROOMS = {"A": ["OPD Room 1", "OPD Room 2", "OPD Room 3"], "B": ["OPD Room 1"]}
 
 db = SessionLocal()
-ensure_schema(engine)   # purane database me nayi columns (ye khud tables bhi banata hai)
+ensure_schema(engine)   # adds new columns to an old database (also creates missing tables)
 
 # ---- hospitals ----
 first = db.scalar(select(Hospital).order_by(Hospital.id).limit(1))
@@ -57,13 +57,13 @@ if (h := db.scalar(select(Hospital).where(Hospital.name == HOSPITAL_B))) is None
     db.commit()
 hospital["B"] = h
 
-# ---- departments (sab hospitals me ek jaise) ----
+# ---- departments (same for all hospitals) ----
 for name in DEPARTMENTS:
     if not db.scalar(select(Department).where(Department.name == name)):
         db.add(Department(name=name))
 db.commit()
 
-# ---- rooms aur beds (har hospital ke apne) ----
+# ---- rooms and beds (each hospital has its own) ----
 for key, hosp in hospital.items():
     for room in ROOMS[key]:
         if not db.scalar(select(Resource).where(Resource.name == room, Resource.type == "room", Resource.hospital_id == hosp.id)):
@@ -108,7 +108,7 @@ for name, email, dept_name, room_name, key in DOCTORS:
         doctor.hospital_id = hosp.id
         db.commit()
 
-    # Har din (0=Monday ... 6=Sunday). Jo din pehle se hai usay chhuta nahi. Demo ke liye timing lambi hai.
+    # Every day (0=Monday ... 6=Sunday). Existing days are not changed. Demo hours are long.
     existing_days = set(db.scalars(select(DoctorSchedule.day_of_week).where(DoctorSchedule.doctor_id == doctor.id)))
     for day in range(0, 7):
         if day not in existing_days:
@@ -116,13 +116,13 @@ for name, email, dept_name, room_name, key in DOCTORS:
                                   end_time=time(23, 0), max_patients=30))
     db.commit()
 
-print("Demo data ban gaya!")
+print("Demo data created!")
 print()
 print("Hospitals:", HOSPITAL_A, "|", HOSPITAL_B)
-print("Accounts (sirf demo ke liye):")
-print("  Platform admin (sab hospitals): platform@hospital.com / platform123")
+print("Accounts (demo only):")
+print("  Platform admin (all hospitals): platform@hospital.com / platform123")
 print(f"  {HOSPITAL_A}: admin@hospital.com / admin123, reception@hospital.com / reception123")
 print(f"  {HOSPITAL_B}: admin@clinic.com / admin123, reception@clinic.com / reception123")
 print("  Doctors: ahmed@, sara@, bilal@hospital.com (" + HOSPITAL_A + "), hina@clinic.com (" + HOSPITAL_B + ")")
 print("  Doctor password:", DOCTOR_PASSWORD)
-print("  Patient: website par Register karke khud banayein")
+print("  Patient: register on the website")

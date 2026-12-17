@@ -29,7 +29,7 @@ def my_profile(db: Session = Depends(get_db), user: User = Depends(require_roles
 
 @router.patch("/me", response_model=PatientOut)
 def update_profile(data: PatientUpdate, db: Session = Depends(get_db), user: User = Depends(require_roles("patient"))):
-    """Patient apna naam, umar, gender aur phone badal sakta hai. Email aur password yahan nahi badalte."""
+    """A patient can change their name, age, gender and phone. Email and password are not changed here."""
     patient = _my_patient(db, user)
     changes = data.model_dump(exclude_unset=True)
     for field, value in changes.items():

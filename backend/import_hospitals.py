@@ -1,8 +1,8 @@
-"""Daska ke hospitals demo ke liye database me daalta hai (data/daska_hospitals.json se).
+"""Adds the Daska hospitals to the database for the demo (from data/daska_hospitals.json).
 
-Pehle JSON file me har entry check karein. include: false wali entries nahi daali jayengi.
-Chalane ka tareeqa (backend folder me, venv active):   python import_hospitals.py
-Dobara chalane se hospital duplicate nahi banta.
+Check each entry in the JSON file first. Entries with include: false are not added.
+How to run (in the backend folder, venv active):   python import_hospitals.py
+Running it again does not create duplicate hospitals.
 """
 import json
 from pathlib import Path
@@ -19,8 +19,8 @@ try:
 finally:
     db.close()
 print("Naye hospitals:", ", ".join(result["created"]) or "-")
-print("Pehle se maujood:", ", ".join(result["existing"]) or "-")
+print("Already existing:", ", ".join(result["existing"]) or "-")
 print("Skip (include: false):", ", ".join(result["skipped"]) or "-")
 if result["created"]:
     print("Demo logins: admin.<hospital>@demo.local / admin123, reception.<hospital>@demo.local / reception123,")
-    print("             doctor.<hospital>@demo.local / doctor123  (<hospital> = naam ka slug, JSON ke notes dekhein)")
+    print("             doctor.<hospital>@demo.local / doctor123  (<hospital> = the name slug, see the notes in the JSON)")

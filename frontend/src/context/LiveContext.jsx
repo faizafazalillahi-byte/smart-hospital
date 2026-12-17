@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { WS_URL } from "../api/client.js";
 
-// Poori website ke liye ek hi WebSocket connection.
-// Server paigham bhejta hai: {event: "queue" | "doctor", doctor_id}
+// One WebSocket connection for the whole website.
+// The server sends: {event: "queue" | "doctor", doctor_id}
 const LiveContext = createContext({ connected: false, subscribe: () => () => {} });
 
 export function LiveProvider({ children }) {
@@ -22,7 +22,7 @@ export function LiveProvider({ children }) {
       ws.onopen = () => {
         retry = 0;
         setConnected(true);
-        // Har 25 second baad ping, taake connection beech me na tootay
+        // Ping every 25 seconds so the connection does not drop
         pingTimer = setInterval(() => {
           if (ws.readyState === WebSocket.OPEN) ws.send("ping");
         }, 25000);
@@ -42,7 +42,7 @@ export function LiveProvider({ children }) {
         if (closed) return;
         setConnected(false);
         clearInterval(pingTimer);
-        // Dobara jurne ki koshish: 1s, 2s, 4s ... zyada se zyada 10s
+        // Reconnect attempts: 1s, 2s, 4s ... up to 10s
         const delay = Math.min(1000 * 2 ** retry, 10000);
         retry += 1;
         reconnectTimer = setTimeout(connect, delay);
@@ -58,7 +58,7 @@ export function LiveProvider({ children }) {
       clearTimeout(reconnectTimer);
       clearInterval(pingTimer);
       if (ws) {
-        // Abhi connect ho raha ho to usay khatam hone dein, phir band karein (console error se bachne ke liye)
+        // If it is still connecting, let it finish, then close (to avoid a console error)
         if (ws.readyState === WebSocket.CONNECTING) ws.onopen = () => ws.close();
         else ws.close();
       }
@@ -76,7 +76,7 @@ export function LiveProvider({ children }) {
 
 export const useLive = () => useContext(LiveContext);
 
-// Kisi component me server ke paigham sunne ke liye
+// For a component to listen to server messages
 export function useLiveEvents(handler) {
   const { subscribe } = useLive();
   const ref = useRef(handler);

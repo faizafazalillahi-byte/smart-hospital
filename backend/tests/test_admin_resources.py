@@ -30,17 +30,17 @@ def test_bed_assign_release_flow(client, world):
     a, b = walk_in(client, world, "First"), walk_in(client, world, "Second")
     r = client.post(f"/resources/{bed['id']}/assign", json={"appointment_id": a["id"]}, headers=world["rec"])
     assert r.status_code == 200 and r.json()["status"] == "occupied" and r.json()["patient"]["token_no"] == a["token_no"]
-    # bed pehle se bhara hai / patient ke paas pehle se bed hai
+    # bed already occupied / patient already has a bed
     assert client.post(f"/resources/{bed['id']}/assign", json={"appointment_id": b["id"]}, headers=world["rec"]).status_code == 400
     assert client.post(f"/resources/{bed2['id']}/assign", json={"appointment_id": a["id"]}, headers=world["rec"]).status_code == 400
     assert client.get("/resources/suggest-bed", headers=world["rec"]).json()["id"] == bed2["id"]
-    # bhara hua bed maintenance par nahi ja sakta, aur delete bhi nahi
+    # an occupied bed cannot go to maintenance, and cannot be deleted
     assert client.patch(f"/resources/{bed['id']}", json={"status": "maintenance"}, headers=world["admin"]).status_code == 400
     assert client.delete(f"/resources/{bed['id']}", headers=world["admin"]).status_code == 400
     released = client.post(f"/resources/{bed['id']}/release", headers=world["rec"]).json()
     assert released["status"] == "available" and released["patient"] is None
     assert client.post(f"/resources/{bed['id']}/release", headers=world["rec"]).status_code == 400
-    # history hai to delete nahi, history nahi to delete theek
+    # with history: no delete; without history: delete is fine
     assert client.delete(f"/resources/{bed['id']}", headers=world["admin"]).status_code == 400
     assert client.delete(f"/resources/{bed2['id']}", headers=world["admin"]).status_code == 204
 
@@ -54,7 +54,7 @@ def test_bed_rules(client, world):
     assert client.post(f"/resources/{bed['id']}/assign", json={"appointment_id": appt["id"]}, headers=world["doc2"]).status_code == 403
     client.patch(f"/resources/{bed['id']}", json={"status": "maintenance"}, headers=world["admin"])
     assert client.post(f"/resources/{bed['id']}/assign", json={"appointment_id": appt["id"]}, headers=world["rec"]).status_code == 400
-    assert client.get("/resources/suggest-bed", headers=world["rec"]).status_code == 404         # koi khali nahi
+    assert client.get("/resources/suggest-bed", headers=world["rec"]).status_code == 404         # none is free
     client.patch(f"/resources/{bed['id']}", json={"status": "available"}, headers=world["admin"])
     assert client.post(f"/resources/{bed['id']}/assign", json={"appointment_id": appt["id"]}, headers=world["doc1"]).status_code == 200
     client.post("/queue/call-next", headers=world["doc1"])
@@ -62,19 +62,19 @@ def test_bed_rules(client, world):
     other = walk_in(client, world, "Other")
     client.post(f"/resources/{bed['id']}/release", headers=world["doc1"])
     done_bed = make(client, world, "Bed 2", "bed")
-    # complete ho chuke patient ko bed nahi mil sakta
+    # a patient whose consultation is complete cannot get a bed
     assert client.post(f"/resources/{done_bed['id']}/assign", json={"appointment_id": appt["id"]}, headers=world["rec"]).status_code == 400
     assert client.post(f"/resources/{done_bed['id']}/assign", json={"appointment_id": other["id"]}, headers=world["rec"]).status_code == 200
 
 
-# ---------------- doctors ka intezam ----------------
+# ---------------- doctor management ----------------
 def test_room_belongs_to_one_doctor(client, world):
     room = make(client, world, "OPD Room 1", "room")
     r = client.patch(f"/doctors/{world['d1']}", json={"room_id": room["id"]}, headers=world["admin"])
     assert r.status_code == 200 and r.json()["room_name"] == "OPD Room 1"
     assert client.patch(f"/doctors/{world['d2']}", json={"room_id": room["id"]}, headers=world["admin"]).status_code == 400
     assert client.get("/resources", headers=world["rec"]).json()[0]["doctor_name"] == "Dr One"
-    assert client.delete(f"/resources/{room['id']}", headers=world["admin"]).status_code == 400       # doctor ke paas hai
+    assert client.delete(f"/resources/{room['id']}", headers=world["admin"]).status_code == 400       # the doctor has it
     r = client.patch(f"/doctors/{world['d1']}", json={"room_id": None}, headers=world["admin"])
     assert r.json()["room_name"] is None
     assert client.patch(f"/doctors/{world['d2']}", json={"room_id": room["id"]}, headers=world["admin"]).status_code == 200
@@ -86,7 +86,7 @@ def test_doctor_update_rules(client, world):
     assert client.patch(f"/doctors/{world['d1']}", json={"department_id": 99}, headers=world["admin"]).status_code == 400
     assert client.patch(f"/doctors/{world['d1']}", json={"room_id": 99}, headers=world["admin"]).status_code == 400
     assert client.patch(f"/doctors/{world['d1']}", json={"avg_consult_minutes": 20}, headers=world["admin"]).json()["avg_consult_minutes"] == 20
-    # naya average formula ke andaze me nazar aata hai
+    # shows up in the new average formula's estimate
     walk_in(client, world, "One"), walk_in(client, world, "Two")
     rows = [e for e in client.get("/queue/today", headers=world["doc1"]).json() if e["status"] == "waiting"]
     assert rows[1]["est_wait_minutes"] == 20 and rows[1]["est_method"] == "formula"
@@ -97,19 +97,19 @@ def test_create_doctor_account_is_all_or_nothing(client, world, db):
     body = {"name": "Dr New", "email": "New@T.com", "password": PASSWORD, "department_id": 1, "avg_consult_minutes": 12}
     r = client.post("/admin/doctors", json=body, headers=world["admin"])
     assert r.status_code == 201 and r.json()["name"] == "Dr New" and r.json()["department_name"] == "General"
-    assert login(client, "new@t.com")                                       # naya doctor login kar sakta hai
+    assert login(client, "new@t.com")                                       # the new doctor can log in
     assert client.get("/doctors/me/profile", headers=login(client, "new@t.com")).status_code == 200
     users_before = db.query(User).count()
     assert client.post("/admin/doctors", json={**body, "email": "x@t.com", "department_id": 99}, headers=world["admin"]).status_code == 400
     assert client.post("/admin/doctors", json=body, headers=world["admin"]).status_code == 400          # email dobara
     assert client.post("/admin/doctors", json={**body, "email": "y@t.com"}, headers=world["rec"]).status_code == 403
     db.expire_all()
-    assert db.query(User).count() == users_before                           # koi adhura account nahi bana
+    assert db.query(User).count() == users_before                           # no incomplete account was created
 
 
-# ---------------- reception ke liye doctor ka mashwara ----------------
+# ---------------- doctor suggestion for reception ----------------
 def test_suggest_doctor_prefers_shortest_wait(client, world):
-    walk_in(client, world, "Pat A"), walk_in(client, world, "Pat B"), walk_in(client, world, "Pat C")     # sab Dr One par
+    walk_in(client, world, "Pat A"), walk_in(client, world, "Pat B"), walk_in(client, world, "Pat C")     # all to Dr One
     rows = client.get("/queue/suggest-doctor", headers=world["rec"]).json()
     assert [r["doctor_id"] for r in rows] == [world["d2"], world["d1"]]
     assert rows[0]["recommended"] and not rows[1]["recommended"]
@@ -155,18 +155,18 @@ def test_analytics_overview(client, world):
     d1 = next(d for d in data["doctors"] if d["name"] == "Dr One")
     assert d1["completed"] == 1 and d1["utilization_pct"] is not None
     mix = data["priority_mix"]
-    assert mix["High"] == 1 and mix["Untriaged"] == 2                         # override ke baad High, baqi 2 untriaged
+    assert mix["High"] == 1 and mix["Untriaged"] == 2                         # High after the override, the other 2 untriaged
     o = data["triage_oversight"]
-    assert (o["assessments"], o["overrides"], o["upgraded"], o["downgraded"]) == (1, 1, 0, 1)   # Critical se High: kam urgent
+    assert (o["assessments"], o["overrides"], o["upgraded"], o["downgraded"]) == (1, 1, 0, 1)   # Critical to High: less urgent
     assert o["override_rate_pct"] == 100.0
     assert data["resources"]["beds"] == {"total": 1, "available": 0, "occupied": 1, "maintenance": 0}
     assert data["resources"]["rooms"]["total"] == 1
     assert set(data["ai"]) == {"wait_model", "triage_model"}
 
 
-@pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset sirf Linux/Mac par hota hai")
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset is only available on Linux/Mac")
 def test_walkin_wait_is_correct_in_a_non_utc_timezone(client, world):
-    """Server ka local waqt UTC se alag ho (jaise Pakistan UTC+5) to bhi walk-in ka intezar sahi nikle."""
+    """Even if the server local time differs from UTC (such as Pakistan UTC+5), the walk-in wait must be correct."""
     old = os.environ.get("TZ")
     os.environ["TZ"] = "Asia/Karachi"
     time.tzset()

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client.js";
 import { useLiveEvents } from "../context/LiveContext.jsx";
 
-// Navbar ki bell: naye notifications ka count, aur click par list.
-// Patient ko apni, staff ko apne hospital ki notifications dikhti hain.
+// Navbar bell: count of new notifications, and the list on click.
+// Patients see their own notifications; staff see their hospital's.
 export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -15,7 +15,7 @@ export default function NotificationBell() {
       setUnread(count.unread);
       setItems(list);
     } catch {
-      /* network ka masla: agli dafa dobara */
+      /* network problem: will retry next time */
     }
   }
 

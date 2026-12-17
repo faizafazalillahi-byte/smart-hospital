@@ -1,4 +1,4 @@
-"""Hospital ki hadd: staff sirf apne hospital ka data dekh ya badal sakta hai."""
+"""Hospital scope: staff can only view or change their own hospital's data."""
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,7 +8,7 @@ from ..schemas import UserOut
 
 
 def own_hospital_id(user: User) -> int:
-    """Staff user ka hospital. Agar account kisi hospital se juda nahi to 403."""
+    """The staff user's hospital. If the account is not linked to a hospital, return 403."""
     if user.hospital_id is None:
         raise HTTPException(status_code=403, detail="Your account is not linked to a hospital. Ask the platform admin.")
     return user.hospital_id
@@ -36,7 +36,7 @@ def appointment_hospital_id(db: Session, appt: Appointment) -> int | None:
 
 
 def check_appointment_in_hospital(db: Session, user: User, appt: Appointment):
-    """Reception/admin sirf apne hospital ke doctors ke tokens par kaam kar sakte hain. Doctor ka apna check alag hota hai."""
+    """Reception and admin can only work on tokens of their own hospital's doctors. A doctor has a separate check."""
     if user.role in ("reception", "admin"):
         check_same_hospital(user, appointment_hospital_id(db, appt), "token")
 

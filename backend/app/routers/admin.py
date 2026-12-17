@@ -12,13 +12,13 @@ from ..services.scope import doctor_ids_of, own_hospital_id, user_out
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
-# Hospital admin sirf apne hospital ke staff aur doctors manage karta hai.
+# The hospital admin manages only the staff and doctors of their own hospital.
 
 
 @router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_staff(data: StaffCreate, db: Session = Depends(get_db),
                  admin: User = Depends(require_roles("admin"))):
-    """Hospital admin apne hospital ke liye doctor / reception / admin ka account banata hai."""
+    """The hospital admin creates a doctor, reception or admin account for their hospital."""
     hospital_id = own_hospital_id(admin)
     email = data.email.lower()
     if db.scalar(select(User).where(User.email == email)):
@@ -33,7 +33,7 @@ def create_staff(data: StaffCreate, db: Session = Depends(get_db),
 
 @router.get("/users", response_model=list[UserOut])
 def list_users(db: Session = Depends(get_db), admin: User = Depends(require_roles("admin"))):
-    """Apne hospital ke saare staff ki list."""
+    """List of all staff of their hospital."""
     hospital_id = own_hospital_id(admin)
     rows = db.scalars(select(User).where(User.hospital_id == hospital_id).order_by(User.id)).all()
     return [user_out(db, u) for u in rows]
@@ -42,8 +42,8 @@ def list_users(db: Session = Depends(get_db), admin: User = Depends(require_role
 @router.post("/doctors", response_model=DoctorOut, status_code=status.HTTP_201_CREATED)
 def create_doctor_account(data: DoctorAccountCreate, db: Session = Depends(get_db),
                           admin: User = Depends(require_roles("admin"))):
-    """Doctor ka login account aur doctor profile ek saath. Kuch bhi ghalat ho to dono me se kuch nahi banta."""
-    from .doctors import check_room_free, doctor_to_out     # yahan import: routers ek dusre par circular na hon
+    """Doctor login account and doctor profile together. If anything is wrong, neither is created."""
+    from .doctors import check_room_free, doctor_to_out     # imported here so that routers do not import each other in a loop
 
     hospital_id = own_hospital_id(admin)
     email = data.email.lower()
@@ -70,7 +70,7 @@ def create_doctor_account(data: DoctorAccountCreate, db: Session = Depends(get_d
 
 @router.get("/patients")
 def hospital_patients(db: Session = Depends(get_db), admin: User = Depends(require_roles("admin"))):
-    """Apne hospital me aane wale patients (jinke kabhi tokens bane). Platform ka data nahi."""
+    """Patients who came to their hospital (who have had tokens). Not platform data."""
     ids = doctor_ids_of(db, own_hospital_id(admin)) or [0]
     patient_ids = db.scalars(select(Appointment.patient_id).where(Appointment.doctor_id.in_(ids)).distinct()).all()
     rows = db.scalars(select(Patient).where(Patient.id.in_(patient_ids or [0])).order_by(Patient.name)).all()

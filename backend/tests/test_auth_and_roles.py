@@ -2,7 +2,7 @@ from .conftest import PASSWORD, login, make_hospital, make_user, register_patien
 
 
 def test_register_login_and_me(client):
-    headers = register_patient(client, "Ayesha Noor", "Ayesha@Test.com")      # email chhoti ho kar save hoti hai
+    headers = register_patient(client, "Ayesha Noor", "Ayesha@Test.com")      # the email is saved in lowercase
     me = client.get("/auth/me", headers=headers).json()
     assert me["email"] == "ayesha@test.com" and me["role"] == "patient"
 

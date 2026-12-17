@@ -5,12 +5,12 @@ from .database import Base
 
 
 def utcnow() -> datetime:
-    """Abhi ka UTC waqt (naive). datetime.utcnow() Python ke naye versions me hata diya jaye ga."""
+    """Current UTC time (naive). datetime.utcnow() is removed in newer Python versions."""
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Hospital(Base):
-    """Ek hospital. Doctors, rooms/beds aur staff kisi ek hospital ke hote hain (patients nahi)."""
+    """A hospital. Doctors, rooms/beds and staff belong to one hospital (patients do not)."""
     __tablename__ = "hospitals"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(150), unique=True)
@@ -28,7 +28,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(120), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20))  # patient / doctor / reception / admin / super_admin
-    hospital_id: Mapped[int | None] = mapped_column(ForeignKey("hospitals.id"), nullable=True, index=True)  # staff ka hospital (patient aur super_admin ka khali)
+    hospital_id: Mapped[int | None] = mapped_column(ForeignKey("hospitals.id"), nullable=True, index=True)  # the staff member's hospital (empty for patients and super_admin)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -53,7 +53,7 @@ class Doctor(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True)
     department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"))
     room_id: Mapped[int | None] = mapped_column(ForeignKey("resources.id"), nullable=True)
-    notice: Mapped[str | None] = mapped_column(String(200), nullable=True)      # doctor ka delay / emergency notice
+    notice: Mapped[str | None] = mapped_column(String(200), nullable=True)      # doctor's delay / emergency notice
     notice_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     specialization: Mapped[str | None] = mapped_column(String(120), nullable=True)   # e.g. 'Heart specialist'
     hospital_id: Mapped[int | None] = mapped_column(ForeignKey("hospitals.id"), nullable=True, index=True)
@@ -74,7 +74,7 @@ class DoctorSchedule(Base):
 class Patient(Base):
     __tablename__ = "patients"
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)  # walk-in ka account nahi hota
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)  # walk-in patients have no account
     name: Mapped[str] = mapped_column(String(100))
     age: Mapped[int] = mapped_column(Integer)
     gender: Mapped[str] = mapped_column(String(10))
@@ -82,7 +82,7 @@ class Patient(Base):
 
 
 class Appointment(Base):
-    __tablename__ = "appointments"   # appointment + token + queue entry, sab yahin
+    __tablename__ = "appointments"   # appointment + token + queue entry, all in one place
     id: Mapped[int] = mapped_column(primary_key=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"))
     doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"))
@@ -92,14 +92,14 @@ class Appointment(Base):
     status: Mapped[str] = mapped_column(String(20), default="waiting")  # waiting / in_consultation / completed / cancelled / no_show
     priority: Mapped[int] = mapped_column(Integer, default=3)           # 1=Critical, 2=High, 3=Medium, 4=Low
     est_wait_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    late_eta_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)   # patient ne bataya ke itni der se aayega
+    late_eta_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)   # how many minutes late the patient said they would be
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     called_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class BedAssignment(Base):
-    """Kis bed par kaun sa patient (token) hai. released_at khali = abhi bed par hai."""
+    """Which patient (token) is on which bed. Empty released_at = still on the bed."""
     __tablename__ = "bed_assignments"
     id: Mapped[int] = mapped_column(primary_key=True)
     appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id"), index=True)
@@ -110,7 +110,7 @@ class BedAssignment(Base):
 
 
 class TriageAudit(Base):
-    """Triage ka hisaab kitaab: kis ne, kab, kya priority di (AI se ya hath se badli). Audit trail."""
+    """Triage log: who set which priority and when (from AI or changed by hand). Audit trail."""
     __tablename__ = "triage_audit"
     id: Mapped[int] = mapped_column(primary_key=True)
     appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id"), index=True)
@@ -120,7 +120,7 @@ class TriageAudit(Base):
     model_priority: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rule_priority: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reasons: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON list
-    note: Mapped[str | None] = mapped_column(Text, nullable=True)      # override ki wajah
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)      # reason for the override
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -139,7 +139,7 @@ class TriageRecord(Base):
 
 
 class Notification(Base):
-    """Website notification. user_id khali = hospital staff ke liye (broadcast), warna sirf us patient ke liye."""
+    """Website notification. Empty user_id = broadcast to hospital staff, otherwise only for that patient."""
     __tablename__ = "notifications"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
@@ -151,7 +151,7 @@ class Notification(Base):
 
 
 class NotificationRead(Base):
-    """Kaun se user ne kaun si notification padh li (staff broadcasts ke liye bhi)."""
+    """Which user has read which notification (also for staff broadcasts)."""
     __tablename__ = "notification_reads"
     id: Mapped[int] = mapped_column(primary_key=True)
     notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id"), index=True)
@@ -160,7 +160,7 @@ class NotificationRead(Base):
 
 
 class Feedback(Base):
-    """Patient ka feedback: ek completed token par sirf ek baar."""
+    """Patient feedback: only once per completed token."""
     __tablename__ = "feedback"
     id: Mapped[int] = mapped_column(primary_key=True)
     appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id"), unique=True)

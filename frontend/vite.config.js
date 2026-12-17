@@ -4,6 +4,6 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // Port 5173 fix hai, kyunke backend ke CORS me yehi port allowed hai
+  // Port 5173 is fixed because the backend CORS allows only this port
   server: { port: 5173, strictPort: true },
 });

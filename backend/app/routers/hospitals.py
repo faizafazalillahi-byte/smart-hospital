@@ -30,20 +30,20 @@ def get_hospital_or_404(db: Session, hospital_id: int) -> Hospital:
 
 @router.get("", response_model=list[HospitalOut])
 def list_hospitals(db: Session = Depends(get_db)):
-    """Active hospitals (public): patient pehle hospital chunta hai."""
+    """Active hospitals (public): the patient chooses a hospital first."""
     rows = db.scalars(select(Hospital).where(Hospital.is_active.is_(True)).order_by(Hospital.name)).all()
     return [hospital_out(db, h) for h in rows]
 
 
 @router.get("/manage", response_model=list[HospitalOut])
 def list_all_hospitals(db: Session = Depends(get_db), _super: User = Depends(require_roles("super_admin"))):
-    """Platform admin ke liye saare hospitals (band wale bhi)."""
+    """All hospitals for the platform admin (including closed ones)."""
     return [hospital_out(db, h) for h in db.scalars(select(Hospital).order_by(Hospital.name)).all()]
 
 
 @router.get("/overview")
 def platform_overview(db: Session = Depends(get_db), _super: User = Depends(require_roles("super_admin"))):
-    """Har hospital ka khulasa: doctors, staff, beds, aaj ke tokens."""
+    """Summary of each hospital: doctors, staff, beds and today's tokens."""
     today, out = date.today(), []
     for h in db.scalars(select(Hospital).order_by(Hospital.name)).all():
         doctor_ids = list(db.scalars(select(Doctor.id).where(Doctor.hospital_id == h.id)))
@@ -80,7 +80,7 @@ def create_hospital(data: HospitalCreate, db: Session = Depends(get_db), _super:
 @router.patch("/{hospital_id}", response_model=HospitalOut)
 def update_hospital(hospital_id: int, data: HospitalUpdate, db: Session = Depends(get_db),
                     _super: User = Depends(require_roles("super_admin"))):
-    """Naam, shehr, pata, phone badalna, ya hospital band/chalu karna (band hospital me booking nahi hoti)."""
+    """Change name, city, address or phone, or open/close a hospital (no bookings are accepted at a closed hospital)."""
     hospital = get_hospital_or_404(db, hospital_id)
     changes = data.model_dump(exclude_unset=True)
     if "name" in changes and changes["name"] is not None:
@@ -100,7 +100,7 @@ def update_hospital(hospital_id: int, data: HospitalUpdate, db: Session = Depend
 @router.post("/{hospital_id}/admins", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_hospital_admin(hospital_id: int, data: HospitalAdminCreate, db: Session = Depends(get_db),
                           _super: User = Depends(require_roles("super_admin"))):
-    """Platform admin is hospital ke liye admin ka account banata hai."""
+    """Platform admin creates an admin account for this hospital."""
     get_hospital_or_404(db, hospital_id)
     email = data.email.lower()
     if db.scalar(select(User).where(User.email == email)):

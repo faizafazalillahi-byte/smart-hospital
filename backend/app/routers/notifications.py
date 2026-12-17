@@ -12,7 +12,7 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
 def visible(user: User):
-    """Patient ko sirf apni notifications. Staff ko apne hospital ki broadcasts. Platform admin ko kuch nahi."""
+    """Patients see only their own notifications. Staff see their hospital's broadcasts. Platform admin sees none."""
     if user.role == "patient":
         return Notification.user_id == user.id
     if user.role == "super_admin":
@@ -26,7 +26,7 @@ def is_read(user: User):
 
 @router.get("", response_model=list[NotificationOut])
 def list_notifications(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Naye pehle, 40 tak."""
+    """Newest first, up to 40."""
     rows = db.execute(select(Notification, is_read(user).label("read"))
                       .where(visible(user)).order_by(Notification.id.desc()).limit(40)).all()
     return [NotificationOut(id=n.id, kind=n.kind, message=n.message, appointment_id=n.appointment_id,

@@ -53,7 +53,7 @@ export default function ReceptionPanel() {
   const entries = queue.data || [];
   const waiting = entries.filter((e) => e.status === "waiting");
   const serving = entries.find((e) => e.status === "in_consultation");
-  const newWait = summary.data;   // naye aane wale ka andaza (AI ya formula, server se)
+  const newWait = summary.data;   // estimate for a new arrival (AI or formula, from the server)
   const newWaitText = newWait
     ? `~${newWait.est_wait_for_new_minutes} min` +
       (newWait.est_low != null ? ` (${newWait.est_low}–${newWait.est_high})` : "")

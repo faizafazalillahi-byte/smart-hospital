@@ -1,9 +1,9 @@
-"""Notifications: website (app ke andar), email (agar SMTP di ho) aur SMS.
+"""Notifications: website (inside the app), email (if SMTP is set) and SMS.
 
-* Website notifications database me save hoti hain. Patient apni, staff apne hospital ki dekhta hai.
-* Email: SMTP_HOST di gayi ho to asal email jata hai. Warna message outbox.log me likha jata hai.
-* SMS: SMS gateway (jaise Twilio) abhi connect nahi hai. Har SMS outbox.log me likha jata hai,
-  taake dikhe ke kya bhejna tha. Gateway ko yahin ek function me jora ja sakta hai.
+* Website notifications are saved in the database. Patients see their own; staff see their hospital's.
+* Email: if SMTP_HOST is set, a real email is sent. Otherwise the message is written to outbox.log.
+* SMS: the SMS gateway (such as Twilio) is not connected yet. Every SMS is written to outbox.log,
+  so you can see what would have been sent. A gateway can be connected in one function here.
 """
 import base64
 import logging
@@ -30,11 +30,11 @@ def _outbox(channel: str, to: str | None, text: str):
         with OUTBOX.open("a", encoding="utf-8") as f:
             f.write(f"{utcnow().isoformat(timespec='seconds')} | {channel} | {to or '-'} | {text}\n")
     except OSError:
-        log.warning("Outbox file likh nahi saki: %s", OUTBOX)
+        log.warning("Could not write the outbox file: %s", OUTBOX)
 
 
 def send_email(to: str | None, subject: str, body: str):
-    """Email SMTP server se bhejta hai. SMTP_HOST na ho to outbox.log me likhta hai."""
+    """Sends email through the SMTP server. If SMTP_HOST is not set, writes to outbox.log."""
     host = os.getenv("SMTP_HOST")
     if not host or not to:
         _outbox("email", to, f"{subject}: {body}")
@@ -46,20 +46,20 @@ def send_email(to: str | None, subject: str, body: str):
     msg.set_content(body)
     try:
         with smtplib.SMTP(host, int(os.getenv("SMTP_PORT", "587")), timeout=10) as smtp:
-            if os.getenv("SMTP_STARTTLS", "1") == "1":   # Gmail jaise servers ke liye 1; local test server ke liye 0
+            if os.getenv("SMTP_STARTTLS", "1") == "1":   # 1 for servers such as Gmail; 0 for the local test server
                 smtp.starttls()
             if os.getenv("SMTP_USER"):
                 smtp.login(os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD", ""))
             smtp.send_message(msg)
         _outbox("email-sent", to, subject)
-    except Exception:  # email ki wajah se hospital ka kaam na ruke
-        log.exception("Email nahi gaya")
+    except Exception:  # an email failure must not stop the hospital work
+        log.exception("Email was not sent")
         _outbox("email-failed", to, subject)
 
 
 def send_sms(phone: str | None, text: str):
-    """SMS. TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN aur TWILIO_FROM di hon to Twilio API se asal SMS jata hai.
-    Warna sirf outbox.log me likha jata hai. Har SMS outbox me bhi likha jata hai."""
+    """SMS. If TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM are set, a real SMS is sent through the Twilio API.
+    Otherwise it is only written to outbox.log. Every SMS is also written to the outbox."""
     sid = os.getenv("TWILIO_ACCOUNT_SID")
     token = os.getenv("TWILIO_AUTH_TOKEN")
     sender = os.getenv("TWILIO_FROM")
@@ -76,7 +76,7 @@ def send_sms(phone: str | None, text: str):
         with urllib.request.urlopen(req, timeout=10) as resp:
             _outbox("sms-sent", phone, f"status {resp.status}: {text}")
     except Exception:
-        log.exception("SMS nahi gaya")
+        log.exception("SMS was not sent")
         _outbox("sms-failed", phone, text)
 
 
@@ -101,9 +101,9 @@ def _already(db: Session, appt_id: int, kind: str) -> bool:
 
 
 def on_queue_change(db: Session, doctor_id: int):
-    """Queue badalne par: agle 2 patients ko 'turn approaching' aur bulaye jane wale ko 'your turn'.
-    Har patient ko har kism ka message sirf ek baar jata hai."""
-    from .queue import _load_state  # lazy import: queue.py booking se judi hai
+    """When the queue changes: the next 2 patients get 'turn approaching', and the patient being called gets 'your turn'.
+    Each patient gets each kind of message only once."""
+    from .queue import _load_state  # lazy import: queue.py is linked to booking
 
     doctor = db.get(Doctor, doctor_id)
     if doctor is None:
@@ -122,7 +122,7 @@ def on_queue_change(db: Session, doctor_id: int):
 
 
 def post_doctor_notice(db: Session, doctor: Doctor, kind: str, message: str):
-    """Doctor ka delay / emergency / info: queue ke sab patients aur hospital staff ko."""
+    """Doctor's delay / emergency / info notice: to all patients in the queue and the hospital staff."""
     doctor.notice = message
     doctor.notice_at = utcnow()
     label = {"delay": "doctor_delay", "emergency": "emergency", "info": "doctor_notice"}[kind]

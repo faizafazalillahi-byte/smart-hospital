@@ -7,7 +7,7 @@ import Spinner from "../components/Spinner.jsx";
 import { btnPrimary, btnSecondary, cardCls, inputCls, labelCls } from "../components/ui.js";
 import { addDaysStr, formatDate, formatTime, groupSchedules, relativeDay, todayStr } from "../utils/format.js";
 
-const MAX_DAYS_AHEAD = 14; // backend ka rule
+const MAX_DAYS_AHEAD = 14; // backend rule
 
 export default function BookAppointment() {
   const { doctorId } = useParams();
@@ -26,12 +26,12 @@ export default function BookAppointment() {
     api.doctor(doctorId).then(setDoctor).catch((e) => setLoadError(e.message));
   }, [doctorId]);
 
-  // Koi aur token le ya doctor ki timing badle to slots khud dobara aayen
+  // If someone else takes a token or the doctor's hours change, the slots reload by themselves
   useLiveEvents((ev) => {
     if (ev.doctor_id === Number(doctorId)) setRefresh((n) => n + 1);
   });
 
-  // Date badalne par (ya booking ke baad) slots dobara lein
+  // Reload the slots when the date changes (or after a booking)
   useEffect(() => {
     if (!date) return;
     let cancelled = false;

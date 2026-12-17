@@ -35,13 +35,13 @@ def _waiting_appointment(db: Session, appointment_id: int, user: User) -> Appoin
 
 @router.get("/symptoms")
 def symptom_list():
-    """Alamaat ki list (key aur naam). Frontend ka form isi se banta hai."""
+    """List of symptoms (key and name). The frontend form is built from this."""
     return [{"key": k, "label": v} for k, v in SYMPTOMS.items()]
 
 
 @router.post("", response_model=TriageResult)
 def run_triage(data: TriageInput, db: Session = Depends(get_db), user: User = Depends(require_roles(*STAFF))):
-    """Vitals aur alamaat se AI + safety rules priority nikalte hain aur queue me patient ki jagah badal jati hai."""
+    """AI + safety rules give the priority from vitals and symptoms, and the patient's place in the queue changes."""
     appt = _waiting_appointment(db, data.appointment_id, user)
     patient = db.get(Patient, appt.patient_id)
 
@@ -65,7 +65,7 @@ def run_triage(data: TriageInput, db: Session = Depends(get_db), user: User = De
 @router.post("/{appointment_id}/override")
 def override_priority(appointment_id: int, data: OverrideInput, db: Session = Depends(get_db),
                       user: User = Depends(require_roles(*STAFF))):
-    """Staff/doctor AI ka faisla badal sakte hain (wajah likhna zaroori). Ye audit log me save hota hai."""
+    """Staff or a doctor can change the AI decision (a reason is required). It is saved in the audit log."""
     appt = _waiting_appointment(db, appointment_id, user)
     last = db.scalar(select(TriageAudit).where(TriageAudit.appointment_id == appt.id)
                      .order_by(TriageAudit.id.desc()).limit(1))
@@ -81,7 +81,7 @@ def override_priority(appointment_id: int, data: OverrideInput, db: Session = De
 
 @router.get("/{appointment_id}", response_model=TriageDetail)
 def triage_detail(appointment_id: int, db: Session = Depends(get_db), user: User = Depends(require_roles(*STAFF))):
-    """Patient ki triage ki tafseel aur poori history."""
+    """Triage details and full history of the patient."""
     appt = db.get(Appointment, appointment_id)
     if appt is None:
         raise HTTPException(status_code=404, detail="Token not found.")

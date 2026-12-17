@@ -1,22 +1,22 @@
-"""Test ka setup. Har test ka apna khali SQLite database hota hai, asli PostgreSQL ko haath nahi lagta.
+"""Test setup. Each test has its own empty SQLite database; the real PostgreSQL is never touched.
 
-Environment variables app import hone SE PEHLE set hone chahiye, isliye ye file sab se upar hai.
+Environment variables must be set BEFORE the app is imported, so this file is at the top.
 """
 import os
 import tempfile
 
 _tmp = tempfile.mkdtemp()
-# Bina kuch kiye: khali SQLite file. PostgreSQL par chalana ho to TEST_DATABASE_URL do (alag database, jaise smart_hospital_test).
+# By default: an empty SQLite file. To run on PostgreSQL, set TEST_DATABASE_URL (a separate database, such as smart_hospital_test).
 _url = os.getenv("TEST_DATABASE_URL", f"sqlite:///{_tmp}/test.db")
 if "test" not in _url.rsplit("/", 1)[-1].lower():
-    raise RuntimeError("Hifazat: tests har baar tables mita dete hain. Database ka naam 'test' wala hona chahiye "
-                       "(jaise smart_hospital_test), asli smart_hospital par ye nahi chalta.")
+    raise RuntimeError("Safety: tests delete the tables every time. The database name must contain 'test' "
+                       "(such as smart_hospital_test); the real smart_hospital is never used.")
 os.environ["DATABASE_URL"] = _url
 os.environ["OUTBOX_PATH"] = f"{_tmp}/outbox.log"          # SMS/email messages test me yahan likhe jayen
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256"
-os.environ["BCRYPT_ROUNDS"] = "4"                                          # tests tez chalen (asal server par 12)
+os.environ["BCRYPT_ROUNDS"] = "4"                                          # faster tests (on a real server 12)
 os.environ["WAIT_MODEL_PATH"] = "/nonexistent/wait_time_model.joblib"      # AI model band: formula se test
-os.environ["TRIAGE_MODEL_PATH"] = "/nonexistent/triage_model.joblib"        # AI model band: sirf rules se test
+os.environ["TRIAGE_MODEL_PATH"] = "/nonexistent/triage_model.joblib"        # AI model off: test with rules only
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -75,7 +75,7 @@ def register_patient(client, name, email, age=30):
 
 @pytest.fixture()
 def world(client, db):
-    """Ek hospital, uska admin, reception, 2 doctors (har din 00:00-23:59 ki timing) aur ek patient."""
+    """One hospital, its admin, reception, 2 doctors (hours 00:00-23:59 every day) and one patient."""
     hospital = make_hospital(db)
     make_user(db, "Admin", "admin@t.com", "admin", hospital.id)
     make_user(db, "Reception", "rec@t.com", "reception", hospital.id)

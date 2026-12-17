@@ -9,13 +9,13 @@ from ..schemas import DepartmentCreate, DepartmentOut
 
 router = APIRouter(prefix="/departments", tags=["Departments"])
 
-# Departments sab hospitals me ek jaise hote hain (jaise "Cardiology"). Hospital ke hisab se filter hota hai:
-# ?hospital_id= dein to sirf wo departments jin me us hospital ke doctors hain.
+# Departments are the same for all hospitals (such as "Cardiology"). They can be filtered by hospital:
+# ?hospital_id= returns only the departments that have doctors in that hospital.
 
 
 @router.get("", response_model=list[DepartmentOut])
 def list_departments(hospital_id: int | None = Query(default=None), db: Session = Depends(get_db)):
-    """Departments (public). Hospital dein to sirf us hospital ke."""
+    """Departments (public). If a hospital is given, only that hospital's departments are returned."""
     query = select(Department).order_by(Department.name)
     if hospital_id is not None:
         query = query.where(Department.id.in_(select(Doctor.department_id).where(Doctor.hospital_id == hospital_id)))
@@ -38,7 +38,7 @@ def create_department(data: DepartmentCreate, db: Session = Depends(get_db),
 @router.patch("/{department_id}", response_model=DepartmentOut)
 def rename_department(department_id: int, data: DepartmentCreate, db: Session = Depends(get_db),
                       _super: User = Depends(require_roles("super_admin"))):
-    """Sirf platform admin: naam badalna (sab hospitals par asar karta hai)."""
+    """Platform admin only: rename a department (this affects all hospitals)."""
     dept = db.get(Department, department_id)
     if dept is None:
         raise HTTPException(status_code=404, detail="Department not found.")
@@ -53,7 +53,7 @@ def rename_department(department_id: int, data: DepartmentCreate, db: Session = 
 @router.delete("/{department_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_department(department_id: int, db: Session = Depends(get_db),
                       _super: User = Depends(require_roles("super_admin"))):
-    """Sirf platform admin: sirf tab jab koi doctor is department me na ho."""
+    """Platform admin only: only when no doctor is in this department."""
     dept = db.get(Department, department_id)
     if dept is None:
         raise HTTPException(status_code=404, detail="Department not found.")

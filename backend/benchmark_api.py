@@ -1,10 +1,10 @@
-"""Response time benchmark. Common API calls ko kai dafa chala kar median aur 95th percentile (ms) nikalta hai.
+"""Response time benchmark. Runs common API calls several times and reports the median and 95th percentile (ms).
 
-Ye app ko isi computer me, network ke baghair chalata hai (FastAPI TestClient), aur ek temp database use karta hai.
-Isliye numbers browser ke load time se kam hote hain. Ye sirf server ka code ka waqt dikhate hain.
+It runs the app on this computer without a network (FastAPI TestClient) and uses a temporary database.
+So the numbers are lower than real browser load times. They show only the server code time.
 
-Chalane ka tareeqa (backend folder me, venv active):   python benchmark_api.py
-Pehle demo data chahiye: python seed_demo.py (ye script khud temp database banati hai, is liye zaroori nahi)
+How to run (in the backend folder, venv active):   python benchmark_api.py
+No demo data is needed first: the script creates its own temporary database.
 """
 import os
 import platform
@@ -28,7 +28,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
 
-PATIENTS = 30          # demo doctor ka din ka capacity 30 hai; isse zyada bookings par error sahi aata hai
+PATIENTS = 30          # the demo doctor's daily capacity is 30; more bookings correctly return an error
 CALLS = 25
 rows = []
 
@@ -64,7 +64,7 @@ if __name__ == "__main__":
         doctor_id = c.get("/doctors", params={"hospital_id": 1}).json()[0]["id"]
         tomorrow = str(date.today() + timedelta(days=1))
 
-        # patients register karo (bcrypt ka waqt yahan naapa nahi jata)
+        # register patients (bcrypt time is not measured here)
         patients = []
         for i in range(PATIENTS):
             email = f"bench{i}@test.com"
@@ -72,7 +72,7 @@ if __name__ == "__main__":
                                            "age": 30, "gender": "male", "phone": "03001234567"})
             patients.append(login(c, email, "pass1234"))
 
-        # queue me walk-ins (aaj ke liye)
+        # walk-ins in today's queue
         for i in range(CALLS + 5):
             c.post("/appointments/walkin", headers=staff["reception"], json={
                 "name": f"Walk {i}", "age": 40, "gender": "male", "phone": "03111111111", "doctor_id": doctor_id})
@@ -89,7 +89,7 @@ if __name__ == "__main__":
         timed("GET /queue/today (doctor)", lambda: c.get("/queue/today", headers=staff["doctor"]), 50)
         timed("GET /analytics/overview (admin, 7 days)", lambda: c.get("/analytics/overview", headers=staff["admin"]), 20)
 
-        # call-next: har dafa ek patient bulao, phir complete karo (complete ka waqt naapa nahi)
+        # call-next: call one patient each time, then complete (complete time is not measured)
         samples, bad = [], 0
         for _ in range(CALLS):
             t = time.perf_counter()

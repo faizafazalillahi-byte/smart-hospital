@@ -1,8 +1,8 @@
-"""AI wait-time model ko load karke prediction deta hai.
+"""Loads the AI wait-time model and gives predictions.
 
-Model ml/trained_models/wait_time_model.joblib me hota hai (ml/train_wait_model.py banata hai).
-Agar model file na mile ya load na ho, to yahan se None wapas aata hai aur queue purane formula par chalti hai.
-Is liye system kabhi model ki wajah se band nahi hota.
+The model is in ml/trained_models/wait_time_model.joblib (created by ml/train_wait_model.py).
+If the model file is missing or cannot be loaded, None is returned here and the queue uses the old formula.
+So the system never stops because of the model.
 """
 import logging
 import os
@@ -24,7 +24,7 @@ _tried = False
 
 
 def _load():
-    """Model sirf ek baar load hota hai."""
+    """The model is loaded only once."""
     global _bundle, _tried
     with _lock:
         if _tried:
@@ -44,7 +44,7 @@ def _load():
 
 
 def reset():
-    """Testing ke liye: model dobara load karwane ke liye."""
+    """For testing: to reload the model."""
     global _bundle, _tried
     with _lock:
         _bundle, _tried = None, False
@@ -55,8 +55,8 @@ def is_available() -> bool:
 
 
 def predict_waits(rows: list[dict]):
-    """Har row (queue ki halat) ke liye (andaza, kam se kam, zyada se zyada) minutes me.
-    Model na ho ya koi masla ho to None wapas aata hai."""
+    """For each row (a queue state): (estimate, minimum, maximum) in minutes.
+    If there is no model or a problem, None is returned."""
     bundle = _load()
     if bundle is None or not rows:
         return None
@@ -74,7 +74,7 @@ def predict_waits(rows: list[dict]):
         p = min(max(float(p), 0.0), MAX_WAIT_MINUTES)
         lo = min(max(float(lo), 0.0), p)
         hi = min(max(float(hi), p), MAX_WAIT_MINUTES)
-        if row["patients_ahead"] + row["serving"] == 0:   # khali queue: intezar nahi
+        if row["patients_ahead"] + row["serving"] == 0:   # empty queue: no wait
             lo, hi = 0.0, p
         result.append((p, lo, hi))
     return result

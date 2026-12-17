@@ -18,7 +18,7 @@ def test_token_numbers_increase_and_duplicates_blocked(client, world):
     tomorrow = date.today() + timedelta(days=1)
     first = book(client, world["patient"], world["d1"], tomorrow)
     assert first.status_code == 201 and first.json()["token_no"] == 1
-    assert book(client, world["patient"], world["d1"], tomorrow).status_code == 400          # dobara nahi
+    assert book(client, world["patient"], world["d1"], tomorrow).status_code == 400          # not again
     other = register_patient(client, "Second Patient", "p2@t.com")
     assert book(client, other, world["d1"], tomorrow).json()["token_no"] == 2
 
@@ -36,7 +36,7 @@ def test_doctor_on_leave_cannot_be_booked(client, world):
 
 def test_capacity_limit(client, world):
     day = date.today() + timedelta(days=2)
-    # 2 tokens ki hadd wali nayi schedule se pehle purani hata dein
+    # remove the old schedule before the new one with a 2-token limit
     doctor = client.get(f"/doctors/{world['d2']}").json()
     for s in doctor["schedules"]:
         if s["day_of_week"] == day.weekday():
@@ -55,7 +55,7 @@ def test_cancel_only_own_token_and_token_not_reused(client, world):
     assert client.post(f"/appointments/{mine['id']}/cancel", headers=stranger).status_code == 403
     assert client.post(f"/appointments/{mine['id']}/cancel", headers=world["patient"]).json()["status"] == "cancelled"
     assert client.post(f"/appointments/{mine['id']}/cancel", headers=world["patient"]).status_code == 400
-    assert book(client, stranger, world["d1"], tomorrow).json()["token_no"] == 2         # 1 dobara use nahi hua
+    assert book(client, stranger, world["d1"], tomorrow).json()["token_no"] == 2         # 1 was not reused
 
 
 def test_walkin_only_for_staff_and_only_today(client, world):

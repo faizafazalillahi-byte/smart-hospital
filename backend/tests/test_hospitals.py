@@ -4,7 +4,7 @@ from .conftest import NORMAL, login, make_hospital, make_user, register_patient,
 
 
 def second_hospital(client, db, world):
-    """Doosra hospital: uska admin, reception, doctor (dept wahi, jo world me hai)."""
+    """Second hospital: its admin, reception and doctor (same department as in the world fixture)."""
     h2 = make_hospital(db, name="City Hospital", city="Daska")
     make_user(db, "Admin B", "adminb@t.com", "admin", h2.id)
     make_user(db, "Reception B", "recb@t.com", "reception", h2.id)
@@ -32,37 +32,37 @@ def test_admin_cannot_touch_another_hospitals_doctor_room_or_beds(client, db, wo
     # room aur bed hospital A me banao
     room = client.post("/resources", json={"name": "A Room", "type": "room"}, headers=world["admin"]).json()
     bed = client.post("/resources", json={"name": "A Bed", "type": "bed"}, headers=world["admin"]).json()
-    # hospital B ka admin A ke doctor ko badal nahi sakta
+    # hospital B's admin cannot change hospital A's doctor
     assert client.patch(f"/doctors/{world['d1']}", json={"avg_consult_minutes": 30}, headers=b["admin_b"]).status_code == 403
     assert client.patch(f"/doctors/{world['d1']}", json={"room_id": room["id"]}, headers=b["admin_b"]).status_code == 403
     assert client.post(f"/doctors/{world['d1']}/schedules", headers=b["admin_b"],
                        json={"day_of_week": 1, "start_time": "09:00", "end_time": "10:00"}).status_code == 403
-    # room/bed ki list me A ki cheezein nahi dikhti
+    # A's items do not show in the room/bed list
     names_b = [r["name"] for r in client.get("/resources", headers=b["admin_b"]).json()]
     assert "A Room" not in names_b and "A Bed" not in names_b
-    # hospital B ka room A ke doctor ko nahi de sakte
+    # hospital B's room cannot be given to A's doctor
     room_b = client.post("/resources", json={"name": "B Room", "type": "room"}, headers=b["admin_b"]).json()
     assert client.patch(f"/doctors/{world['d1']}", json={"room_id": room_b["id"]}, headers=world["admin"]).status_code == 400
-    # A ka bed B ka reception nahi de sakta
+    # A's bed cannot be given by B's reception
     appt = walk_in(client, world, "A Patient")
     assert client.post(f"/resources/{bed['id']}/assign", json={"appointment_id": appt["id"]},
                        headers=b["rec_b"]).status_code == 403
-    assert client.post(f"/resources/{bed['id']}/release", headers=b["rec_b"]).status_code == 403  # hadd pehle check hoti hai
+    assert client.post(f"/resources/{bed['id']}/release", headers=b["rec_b"]).status_code == 403  # the scope is checked first
     assert client.patch(f"/resources/{bed['id']}", json={"status": "maintenance"}, headers=b["admin_b"]).status_code == 403
 
 
 def test_reception_and_queue_are_scoped(client, db, world):
     b = second_hospital(client, db, world)
     appt = walk_in(client, world, "A Patient", doctor="d1")
-    # hospital B ka reception A ke doctor ke liye walk-in nahi bana sakta
+    # hospital B's reception cannot create a walk-in for A's doctor
     body = {"name": "Stranger", "age": 40, "gender": "male", "phone": "03001234567", "doctor_id": world["d1"]}
     assert client.post("/appointments/walkin", json=body, headers=b["rec_b"]).status_code == 403
-    # A ki queue B ko nahi dikhti
+    # A's queue is not visible to B
     assert client.get(f"/queue/doctor/{world['d1']}/entries", headers=b["rec_b"]).status_code == 403
     assert client.get("/queue/suggest-doctor", headers=b["rec_b"]).json()[0]["doctor_id"] == b["doc_b"]
     ids_b = {d["doctor_id"] for d in client.get("/queue/suggest-doctor", headers=b["rec_b"]).json()}
     assert ids_b == {b["doc_b"]}
-    # B ka reception A ke token ko cancel nahi kar sakta, aur A ka reception B ka token
+    # B's reception cannot cancel A's token, and A's reception cannot cancel B's token
     assert client.post(f"/appointments/{appt['id']}/cancel", headers=b["rec_b"]).status_code == 403
     list_b = client.get("/appointments", headers=b["rec_b"]).json()
     assert all(a["doctor_id"] == b["doc_b"] for a in list_b)
@@ -87,7 +87,7 @@ def test_patient_books_in_any_active_hospital_and_closed_hospital_refuses(client
     patient = world["patient"]
     assert client.post("/appointments", json={"doctor_id": b["doc_b"], "appointment_date": tomorrow},
                        headers=patient).status_code == 201
-    # hospital B band karo (platform admin ki tarah: database me direct)
+    # close hospital B (like a platform admin: directly in the database)
     from app.models import Hospital
     h = db.get(Hospital, b["h2"].id)
     h.is_active = False
@@ -97,7 +97,7 @@ def test_patient_books_in_any_active_hospital_and_closed_hospital_refuses(client
     assert slots["can_book"] is False and "not accepting bookings" in slots["message"]
     assert client.post("/appointments", json={"doctor_id": b["doc_b"], "appointment_date": tomorrow},
                        headers=other).status_code == 400
-    # band hospital ke doctors public list me nahi aate
+    # doctors of a closed hospital do not appear in the public list
     names = [d["name"] for d in client.get("/doctors").json()]
     assert "Dr B" not in names and "Dr One" in names
 
@@ -105,7 +105,7 @@ def test_patient_books_in_any_active_hospital_and_closed_hospital_refuses(client
 def test_platform_super_admin_creates_hospitals_and_admins(client, db, world):
     make_user(db, "Platform", "super@t.com", "super_admin")
     sup = login(client, "super@t.com")
-    # hospital admin / reception sirf super admin ke kaam ke liye hi nahi
+    # hospital admin / reception are not for the super admin's tasks
     assert client.post("/hospitals", json={"name": "New Hospital", "city": "Daska"}, headers=world["admin"]).status_code == 403
     r = client.post("/hospitals", json={"name": "New Hospital", "city": "Daska", "phone": "0300"}, headers=sup)
     assert r.status_code == 201 and r.json()["name"] == "New Hospital"
@@ -117,12 +117,12 @@ def test_platform_super_admin_creates_hospitals_and_admins(client, db, world):
     new_admin = login(client, "adminnew@t.com")
     me = client.get("/auth/me", headers=new_admin).json()
     assert me["hospital_name"] == "New Hospital"
-    # naya admin apne hospital me doctor bana sakta hai, A me nahi
+    # the new admin can create doctors in their own hospital, not in A
     assert client.get("/admin/users", headers=new_admin).json()[0]["email"] == "adminnew@t.com"
     assert all(u["email"] != "admin@t.com" for u in client.get("/admin/users", headers=new_admin).json())
     overview = client.get("/hospitals/overview", headers=sup).json()
     assert {h["name"] for h in overview} == {"Test Hospital", "New Hospital"}
-    # hospital admin platform overview nahi dekh sakta
+    # a hospital admin cannot see the platform overview
     assert client.get("/hospitals/overview", headers=world["admin"]).status_code == 403
 
 

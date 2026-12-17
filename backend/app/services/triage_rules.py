@@ -1,24 +1,24 @@
-"""Triage ke SAFETY RULES: saaf aur ginay chunay qawaid, jo AI model se alag chalte hain.
+"""Triage SAFETY RULES: clear, limited rules that run separately from the AI model.
 
-Kyun: AI ghalti kar sakta hai (ya band ho sakta hai). Rules ka kaam ye hai ke koi saaf kharab patient kabhi
+Why: the AI can make mistakes (or be switched off). The job of the rules is that an obviously seriously ill patient never
 Medium/Low me na reh jaye. Final priority = zyada urgent (model, rules).
 
-Design ka usool:
-  * Zyada tar kharab vitals/alamaat par floor "High" hai.
-  * "Critical" sirf intehai aur saaf alamaat par hai (bohat kam oxygen, bohat kam BP, behoshi...).
-    Critical aur High ka farq model aur staff par chhoda gaya hai. (Pehle Critical ke rules zyada sakht the,
-    validation par dekha to unme se ~50% patients asal me High nikle, is liye narm kiye gaye.)
-  * Ye rules aam accuracy nahi barhate, wo sab se khatarnak ghalti (Critical ko Medium/Low kehna) rokte hain.
+Design principle:
+  * Most abnormal vitals/symptoms give a "High" floor.
+  * "Critical" is only for extreme and clear signs (very low oxygen, very low BP, unconsciousness...).
+    The difference between Critical and High is left to the model and the staff. (At first the Critical rules were stricter,
+    validation showed that about 50% of those patients were really High, so they were relaxed.)
+  * These rules do not raise the overall accuracy; they prevent the most dangerous mistake (calling a Critical patient Medium/Low).
 
-DHYAN: ye student project ke liye SADA (simplified) qawaid hain, asli clinical guideline nahi.
-Asli hospital me inhe doctors se validate karwana zaroori hai.
+NOTE: these are SIMPLIFIED rules for a student project, not a real clinical guideline.
+In a real hospital, doctors must validate them.
 
-Ye file sirf Python hai (koi database ya AI library nahi), taake backend aur ml/ training dono isi ko use karein.
+This file is plain Python (no database or AI library), so both the backend and the ml/ training use it.
 """
 
 PRIORITY_LABELS = {1: "Critical", 2: "High", 3: "Medium", 4: "Low"}
 
-# symptom key -> dikhane wala naam (frontend me bhi yehi keys hain)
+# symptom key -> display name (the frontend uses the same keys)
 SYMPTOMS = {
     "chest_pain": "Chest pain",
     "shortness_of_breath": "Shortness of breath",
@@ -39,14 +39,14 @@ def is_child(age: int) -> bool:
 
 
 def evaluate_rules(age: int, vitals: dict, symptoms) -> list[tuple[int, str]]:
-    """Jo rules lagte hain: [(kam az kam priority, wajah)]. 1 = Critical (sab se zyada urgent)."""
+    """The rules that apply: [(minimum priority, reason)]. 1 = Critical (most urgent)."""
     hr, sbp, dbp = vitals["heart_rate"], vitals["bp_systolic"], vitals["bp_diastolic"]
     temp, spo2, pain = vitals["temperature"], vitals["spo2"], vitals["pain_level"]
     s = set(symptoms)
     child = is_child(age)
     hits: list[tuple[int, str, str]] = []
 
-    # ---- Critical (1): sirf intehai aur saaf alamaat ----
+    # ---- Critical (1): extreme and clear signs only ----
     if spo2 < 85:
         hits.append((1, "spo2", f"Oxygen (SpO2) is {spo2}%, very low"))
     if sbp < (60 if child else 80):
@@ -58,7 +58,7 @@ def evaluate_rules(age: int, vitals: dict, symptoms) -> list[tuple[int, str]]:
     if "severe_bleeding" in s and sbp < 90:
         hits.append((1, "severe_bleeding", "Severe bleeding with low blood pressure"))
 
-    # ---- High (2): kharab vitals ya khatarnak alamaat ----
+    # ---- High (2): abnormal vitals or dangerous symptoms ----
     if spo2 < 94:
         hits.append((2, "spo2", f"Oxygen (SpO2) is {spo2}%, below normal"))
     if sbp < (70 if child else 90):
@@ -92,7 +92,7 @@ def evaluate_rules(age: int, vitals: dict, symptoms) -> list[tuple[int, str]]:
     if pain >= 7:
         hits.append((3, "pain", f"Pain {pain}/10"))
 
-    # Ek topic (jaise oxygen) ki sirf sab se urgent wajah rakho
+    # For one topic (such as oxygen), keep only the most urgent reason
     best: dict[str, tuple[int, str]] = {}
     for floor, topic, message in hits:
         if topic not in best or floor < best[topic][0]:
@@ -101,7 +101,7 @@ def evaluate_rules(age: int, vitals: dict, symptoms) -> list[tuple[int, str]]:
 
 
 def rule_floor(age: int, vitals: dict, symptoms) -> tuple[int, list[str]]:
-    """(rules ke hisab se priority, wajoohat). Koi rule na lage to priority 4 (rule ki taraf se koi urgency nahi)."""
+    """(priority from the rules, reasons). If no rule applies, priority 4 (no urgency from the rules)."""
     hits = evaluate_rules(age, vitals, symptoms)
     if not hits:
         return 4, []
@@ -109,7 +109,7 @@ def rule_floor(age: int, vitals: dict, symptoms) -> tuple[int, list[str]]:
 
 
 def abnormal_findings(age: int, vitals: dict) -> list[str]:
-    """Vitals jo normal hadd se bahar hain (staff ko dikhane ke liye)."""
+    """Vitals outside the normal range (to show to staff)."""
     child = is_child(age)
     hr, sbp = vitals["heart_rate"], vitals["bp_systolic"]
     temp, spo2, pain = vitals["temperature"], vitals["spo2"], vitals["pain_level"]

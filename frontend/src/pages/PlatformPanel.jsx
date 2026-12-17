@@ -7,7 +7,7 @@ import Spinner from "../components/Spinner.jsx";
 import Stat from "../components/Stat.jsx";
 import { btnPrimary, btnSecondary, cardCls, inputCls, labelCls } from "../components/ui.js";
 
-// Platform admin: saare hospitals ek jagah. Naya hospital banana, uska admin banana, aur band/chalu karna.
+// Platform admin: all hospitals in one place. Create a hospital, create its admin, and open/close it.
 export default function PlatformPanel() {
   const [tab, setTab] = useState("overview");
   return (

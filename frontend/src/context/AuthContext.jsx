@@ -27,7 +27,7 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(logout);
   }, [logout]);
 
-  // Page khulte hi check karein ke saved token abhi bhi sahi hai
+  // When the page opens, check that the saved token is still valid
   useEffect(() => {
     if (!getToken()) {
       setReady(true);
@@ -41,7 +41,7 @@ export function AuthProvider({ children }) {
         setUser(fresh);
       })
       .catch(() => {
-        /* 401 par logout khud ho jata hai; server band ho to saved user rehne dein */
+        /* A 401 logs out automatically; if the server is down, keep the saved user */
       })
       .finally(() => setReady(true));
   }, []);
@@ -71,7 +71,7 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
-// Role ke hisab se login ke baad kahan jana hai
+// Where to go after login, by role
 export function homeFor(role) {
   return role === "patient" ? "/doctors" : "/staff";
 }

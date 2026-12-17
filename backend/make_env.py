@@ -1,6 +1,6 @@
-"""backend/.env banata hai (agar pehle se na ho): .env.example copy karke SECRET_KEY khud random bana deta hai.
+"""Creates backend/.env (if it does not exist) by copying .env.example and generating a random SECRET_KEY.
 
-Chalane ka tareeqa (backend folder me):   python make_env.py
+How to run (in the backend folder):   python make_env.py
 """
 import secrets
 from pathlib import Path
@@ -9,11 +9,11 @@ here = Path(__file__).parent
 env, example = here / ".env", here / ".env.example"
 
 if env.exists():
-    print(".env pehle se maujood hai, kuch nahi badla.")
+    print(".env already exists, nothing was changed.")
     raise SystemExit
 
 text = example.read_text(encoding="utf-8").replace(
-    "yahan-lamba-random-text-likhein-kam-az-kam-32-harf", secrets.token_hex(32))
+    "put-a-long-random-text-here-at-least-32-characters", secrets.token_hex(32))
 env.write_text(text, encoding="utf-8")
-print(".env ban gayi (SECRET_KEY khud random bana di gayi).")
-print("ZAROORI: backend/.env kholein aur YOUR_PASSWORD ki jagah apna PostgreSQL password likhein.")
+print(".env created (SECRET_KEY generated randomly).")
+print("IMPORTANT: open backend/.env and replace YOUR_PASSWORD with your PostgreSQL password.")

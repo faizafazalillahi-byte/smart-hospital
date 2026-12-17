@@ -33,7 +33,7 @@ def entry_for(db: Session, doctor: Doctor, appointment_id: int) -> dict:
 @router.get("/suggest-doctor")
 def suggest_doctor(department_id: int | None = None, db: Session = Depends(get_db),
                    staff_user: User = Depends(require_roles("reception", "admin"))):
-    """Aaj kaun sa doctor sab se kam intezar karwaye ga (greedy): jo available hain unko wait ke hisab se tarteeb."""
+    """Which doctor gives the shortest wait today (greedy): available doctors sorted by wait."""
     query = select(Doctor).where(Doctor.hospital_id == own_hospital_id(staff_user)).order_by(Doctor.id)
     if department_id is not None:
         query = query.where(Doctor.department_id == department_id)
@@ -57,7 +57,7 @@ def suggest_doctor(department_id: int | None = None, db: Session = Depends(get_d
 
 @router.get("/doctor/{doctor_id}", response_model=DoctorQueueSummary)
 def doctor_queue_summary(doctor_id: int, db: Session = Depends(get_db)):
-    """Public: kis ka token chal raha hai, kitne waiting hain, naye patient ko kitna wait (bina patient ke naam)."""
+    """Public: whose token is being served, how many are waiting, and the wait for a new patient (no patient names)."""
     doctor = db.get(Doctor, doctor_id)
     if doctor is None:
         raise HTTPException(status_code=404, detail="Doctor not found.")
@@ -82,7 +82,7 @@ def doctor_queue_summary(doctor_id: int, db: Session = Depends(get_db)):
 @router.get("/doctor/{doctor_id}/entries", response_model=list[QueueEntryOut])
 def doctor_queue_entries(doctor_id: int, db: Session = Depends(get_db),
                          staff_user: User = Depends(require_roles("reception", "admin"))):
-    """Reception/Admin: kisi bhi doctor ki aaj ki poori queue (naam ke saath)."""
+    """Reception/Admin: the full queue of any doctor for today (with names)."""
     doctor = db.get(Doctor, doctor_id)
     if doctor is None:
         raise HTTPException(status_code=404, detail="Doctor not found.")
@@ -92,7 +92,7 @@ def doctor_queue_entries(doctor_id: int, db: Session = Depends(get_db),
 
 @router.get("/my-status", response_model=list[MyQueueStatus])
 def my_queue_status(db: Session = Depends(get_db), user: User = Depends(require_roles("patient"))):
-    """Patient apne aaj ke token ki position aur estimated wait dekhta hai."""
+    """The patient sees the position and estimated wait for their token today."""
     patient = db.scalar(select(Patient).where(Patient.user_id == user.id))
     if patient is None:
         return []
@@ -126,13 +126,13 @@ def my_queue_status(db: Session = Depends(get_db), user: User = Depends(require_
 
 @router.get("/today", response_model=list[QueueEntryOut])
 def my_queue_today(db: Session = Depends(get_db), user: User = Depends(require_roles("doctor"))):
-    """Doctor ki aaj ki poori queue (order me)."""
+    """The doctor's full queue for today (in order)."""
     return build_queue(db, my_doctor(db, user), date.today())
 
 
 @router.post("/call-next", response_model=QueueEntryOut)
 def call_next(db: Session = Depends(get_db), user: User = Depends(require_roles("doctor"))):
-    """Doctor 'Next patient' dabata hai: agla patient consultation me chala jata hai."""
+    """The doctor presses 'Next patient': the next patient goes into consultation."""
     doctor = db.scalar(select(Doctor).where(Doctor.user_id == user.id).with_for_update())
     if doctor is None:
         raise HTTPException(status_code=404, detail="Your doctor profile has not been created yet. Ask the admin.")
@@ -159,7 +159,7 @@ def call_next(db: Session = Depends(get_db), user: User = Depends(require_roles(
 @router.post("/{appointment_id}/complete", response_model=QueueEntryOut)
 def complete_consultation(appointment_id: int, db: Session = Depends(get_db),
                           user: User = Depends(require_roles("doctor"))):
-    """Doctor consultation khatam karta hai."""
+    """The doctor finishes the consultation."""
     doctor = my_doctor(db, user)
     appt = db.get(Appointment, appointment_id)
     if appt is None or appt.doctor_id != doctor.id:
@@ -177,7 +177,7 @@ def complete_consultation(appointment_id: int, db: Session = Depends(get_db),
 @router.post("/{appointment_id}/no-show", response_model=QueueEntryOut)
 def mark_no_show(appointment_id: int, db: Session = Depends(get_db),
                  user: User = Depends(require_roles("doctor", "reception", "admin"))):
-    """Patient bulane par nahi aaya: 'no_show' mark karein, queue aage chalti hai."""
+    """Patient did not come when called: mark 'no_show' and the queue moves on."""
     appt = db.get(Appointment, appointment_id)
     if appt is None:
         raise HTTPException(status_code=404, detail="Token not found.")
@@ -198,7 +198,7 @@ def mark_no_show(appointment_id: int, db: Session = Depends(get_db),
 @router.post("/{appointment_id}/late", response_model=AppointmentOut)
 def report_late(appointment_id: int, data: LateInput, db: Session = Depends(get_db),
                 user: User = Depends(require_roles("patient"))):
-    """Patient bata sakta hai ke wo itni minute der se aayega. Staff ko notification jati hai."""
+    """The patient can say they will be this many minutes late. Staff get a notification."""
     appt = db.get(Appointment, appointment_id)
     if appt is None:
         raise HTTPException(status_code=404, detail="Token not found.")

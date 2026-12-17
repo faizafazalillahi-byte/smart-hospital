@@ -1,8 +1,8 @@
-"""Purane database ko naye schema par laata hai (bina data mitaye).
+"""Brings an old database up to the new schema (without deleting data).
 
-SQLAlchemy ka create_all sirf NAYI tables banata hai, purani tables me nayi column nahi jorta.
-Is liye jo columns baad me jore gaye unhein yahan se "ALTER TABLE ... ADD COLUMN" se jora jata hai.
-Server shuru hone par aur create_tables.py me ye chalta hai, aur dobara chalane se kuch nahi bigarta.
+SQLAlchemy's create_all only creates NEW tables; it does not add new columns to existing tables.
+So columns added later are added here with "ALTER TABLE ... ADD COLUMN".
+This runs when the server starts and in create_tables.py. Running it again does not break anything.
 """
 from sqlalchemy import inspect, select, text, update
 from sqlalchemy.orm import Session
@@ -26,7 +26,7 @@ STAFF_ROLES = ["admin", "reception", "doctor"]
 
 
 def ensure_schema(engine) -> dict:
-    """Missing tables/columns banata hai aur purane data ko ek default hospital se jorta hai."""
+    """Creates missing tables and columns, and links old data to a default hospital."""
     Base.metadata.create_all(bind=engine)          # nayi tables (jaise hospitals)
     added = []
     with engine.begin() as conn:
@@ -37,7 +37,7 @@ def ensure_schema(engine) -> dict:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
                 added.append(f"{table}.{column}")
 
-    # Purane data (bina hospital wale doctors, rooms, staff) ko ek default hospital de dein
+    # Give old data (doctors, rooms and staff without a hospital) a default hospital
     with Session(engine) as db:
         orphans = (
             db.scalar(select(User.id).where(User.hospital_id.is_(None), User.role.in_(STAFF_ROLES)).limit(1))

@@ -1,18 +1,18 @@
 """
 Synthetic OPD queue dataset generator.
 
-Hum ek asli OPD ko simulate karte hain:
-  * Patients waqt ke saath aate hain (subah 10-12 baje sab se zyada rush, Monday sab se busy)
-  * Har doctor ek-ek patient ko dekhta hai (FCFS)
-  * Consultation ka waqt department, patient ki umar, naye/purane patient aur doctor ki raftaar par depend karta hai
+We simulate a real OPD:
+  * Patients arrive over time (the busiest period is 10 to 12 in the morning, and Monday is the busiest day)
+  * Each doctor sees one patient at a time (FCFS)
+  * Consultation time depends on the department, the patient's age, whether the patient is new or old, and the doctor's speed
 
-Phir queue ke har lamhe (snapshot) ki halat aur "us patient ko kitni der baad bulaya gaya" record hota hai.
-Yehi hamara training data hai.
+Then the state of the queue at each moment (snapshot) and "how long after that the patient was called" are recorded.
+This is our training data.
 
-ZAROORI: ye SYNTHETIC data hai (asli hospital data nahi). Report me ye clearly likhein.
-Asli data milne par wahi columns bhar kar model dobara train karein.
+IMPORTANT: this is SYNTHETIC data (not real hospital data). State this clearly in the report.
+With real data, fill in the same columns and train the model again.
 
-Chalane ka tareeqa:   python generate_dataset.py
+How to run:   python generate_dataset.py
 """
 import argparse
 import bisect
@@ -22,8 +22,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# ---------------- Simulation ki settings (report me inhe "assumptions" likhein) ----------------
-# mean = consultation ka average minute, sd_log = consultation me variation, demand = patients ki talab
+# ---------------- Simulation settings (list these as "assumptions" in the report) ----------------
+# mean = average consultation minutes, sd_log = variation in consultation time, demand = patient demand
 DEPARTMENTS = {
     "General Medicine": dict(mean=9, sd_log=0.45, demand=1.00),
     "Cardiology":       dict(mean=14, sd_log=0.40, demand=0.70),
@@ -34,11 +34,11 @@ DEPARTMENTS = {
 }
 DOCTORS_PER_DEPT = 2
 
-HOURLY_RATE = {9: 0.9, 10: 1.4, 11: 1.5, 12: 1.1, 13: 0.7}   # ghante ke hisab se rush
+HOURLY_RATE = {9: 0.9, 10: 1.4, 11: 1.5, 12: 1.1, 13: 0.7}   # rush by hour
 DAY_FACTOR = {0: 1.30, 1: 1.10, 2: 1.00, 3: 1.00, 4: 0.90, 5: 0.80}  # 0=Monday ... 5=Saturday
-BASE_RATE = 3.2            # ek doctor ke liye patients per hour (rush factor se pehle)
+BASE_RATE = 3.2            # patients per hour per doctor (before the rush factor)
 SESSION_START = 9 * 60     # 09:00 (minutes me)
-ARRIVAL_END = 13 * 60 + 30  # 13:30 tak naye patients aate hain
+ARRIVAL_END = 13 * 60 + 30  # new patients arrive until 13:30
 ELDERLY_AGE = 60
 
 
@@ -47,8 +47,8 @@ def make_doctors(rng):
     doctor_id = 1
     for dept, cfg in DEPARTMENTS.items():
         for _ in range(DOCTORS_PER_DEPT):
-            speed = float(np.clip(rng.normal(1.0, 0.10), 0.8, 1.25))   # doctor asal me kitna tez/dheema hai
-            # Hospital me likha hua "average consult time" asli se thora alag hota hai
+            speed = float(np.clip(rng.normal(1.0, 0.10), 0.8, 1.25))   # how fast or slow the doctor really is
+            # The configured "average consult time" in the hospital differs slightly from the real one
             configured = max(4, int(round(cfg["mean"] * speed * rng.uniform(0.85, 1.15))))
             doctors.append(dict(doctor_id=doctor_id, department=dept, speed=speed, configured_avg=configured))
             doctor_id += 1
@@ -56,12 +56,12 @@ def make_doctors(rng):
 
 
 def simulate_day(rng, day, doctor):
-    """Ek doctor ka ek din simulate karke snapshot rows wapas karta hai."""
+    """Simulates one day for one doctor and returns the snapshot rows."""
     cfg = DEPARTMENTS[doctor["department"]]
     dow = day.weekday()
-    day_multiplier = DAY_FACTOR[dow] * rng.lognormal(0, 0.20)   # kuch din achanak zyada busy
+    day_multiplier = DAY_FACTOR[dow] * rng.lognormal(0, 0.20)   # some days are suddenly busier
 
-    # 1) Patients ke aane ke waqt (non-uniform Poisson)
+    # 1) Patient arrival times (non-uniform Poisson)
     arrivals = []
     for hour, rel in HOURLY_RATE.items():
         start = hour * 60
@@ -74,7 +74,7 @@ def simulate_day(rng, day, doctor):
     if n == 0:
         return []
 
-    # 2) Patients ki khususiyat
+    # 2) Patient characteristics
     if doctor["department"] == "Pediatrics":
         ages = rng.integers(0, 15, n)
     else:
@@ -98,15 +98,15 @@ def simulate_day(rng, day, doctor):
         starts.append(start)
         ends.append(end)
         durations.append(duration)
-        free_at = end + rng.uniform(0.3, 1.5)   # agla patient bulane me lagne wala waqt
-    elderly_prefix = np.concatenate([[0], np.cumsum(elderly)])  # tezi se count nikalne ke liye
+        free_at = end + rng.uniform(0.3, 1.5)   # time taken to call the next patient
+    elderly_prefix = np.concatenate([[0], np.cumsum(elderly)])  # to count quickly
 
-    # 4) Snapshots: patient ke aane par, aur har baar jab queue aage barhi
+    # 4) Snapshots: when a patient arrives, and each time the queue moves forward
     rows = []
     for i in range(n):
         times = [arrivals[i]] + [s for s in starts[:i] if arrivals[i] < s < starts[i]]
         for t in times:
-            first_waiting = bisect.bisect_right(starts, t)     # pehla patient jo abhi tak nahi bulaya gaya
+            first_waiting = bisect.bisect_right(starts, t)     # first patient who has not been called yet
             first_waiting = min(first_waiting, i)
             patients_ahead = i - first_waiting
             elderly_ahead = int(elderly_prefix[i] - elderly_prefix[first_waiting])
@@ -120,7 +120,7 @@ def simulate_day(rng, day, doctor):
             completed = bisect.bisect_right(ends, t)
             if completed > 0:
                 recent = durations[max(0, completed - 5):completed]
-                recent_pace = float(np.mean(recent))        # aakhri 5 patients ka asal average
+                recent_pace = float(np.mean(recent))        # real average of the last 5 patients
             else:
                 recent_pace = float(doctor["configured_avg"])
 
@@ -139,13 +139,13 @@ COLUMNS = [
     "patients_ahead", "serving", "serving_elapsed", "elderly_ahead",
     "doctor_avg_consult", "recent_pace", "completed_today",
     "hour_of_day", "day_of_week",
-    "wait_minutes",   # TARGET: is lamhe se patient ko bulane tak kitne minute
+    "wait_minutes",   # TARGET: minutes from this moment until the patient is called
 ]
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--days", type=int, default=240, help="kitne working din simulate karne hain")
+    parser.add_argument("--days", type=int, default=240, help="number of working days to simulate")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out", default=str(Path(__file__).parent / "data" / "queue_snapshots.csv"))
     args = parser.parse_args()
@@ -170,11 +170,11 @@ def main():
     print(f"Dataset ban gaya: {args.out}")
     print(f"  Doctors: {len(doctors)}, Din: {args.days}")
     print(f"  Rows (snapshots): {len(df):,}")
-    # Har patient ki wait, jab wo queue me aaya (uska pehla snapshot)
+    # Each patient's wait, from arrival in the queue (their first snapshot)
     first = df.drop_duplicates(["date", "doctor_id", "patient_no"])
     print(f"  Patients: {len(first):,}")
-    print(f"  Patient ki wait (aane par): mean={first.wait_minutes.mean():.1f} min, "
-          f"median={first.wait_minutes.median():.1f} min, 30 min se zyada={100*(first.wait_minutes>30).mean():.1f}%, "
+    print(f"  Patient wait (on arrival): mean={first.wait_minutes.mean():.1f} min, "
+          f"median={first.wait_minutes.median():.1f} min, over 30 min={100*(first.wait_minutes>30).mean():.1f}%, "
           f"max={first.wait_minutes.max():.0f} min")
 
 

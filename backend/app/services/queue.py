@@ -1,14 +1,14 @@
-"""Queue ka logic.
+"""Queue logic.
 
 Ordering (sort_key):
-  1. Critical (1) sab se pehle, phir High (2): dono me token ki tarteeb (pehle aaya pehle).
-  2. Medium (3) aur Low (4): score = priority x AGING_TOKENS + token_no. Is se Low patient bhooka nahi marta:
-     Medium patient jo us ke baad AGING_TOKENS se zyada token par aaye wo Low patient se aage nahi ja sakta.
-Triage na hui ho to priority 3 (Medium) hoti hai, yaani FCFS.
+  1. Critical (1) first, then High (2): both by token order (first come, first served).
+  2. Medium (3) and Low (4): score = priority x AGING_TOKENS + token_no. This stops Low patients from waiting forever:
+     a Medium patient who arrives more than AGING_TOKENS tokens later cannot overtake the Low patient.
+If triage has not been done, the priority is 3 (Medium), that is FCFS.
 
-Waiting time ka andaza:
+Waiting time estimate:
   * AI model ho to usse (andaza + range),
-  * warna purana formula: (jo andar hai + jo pehle waiting hain) x doctor ka average consult time.
+  * otherwise the old formula: (patients inside + patients waiting before you) x the doctor's average consult time.
 """
 from datetime import date, datetime
 from math import ceil, floor
@@ -20,12 +20,12 @@ from ..models import Appointment, Department, Doctor, Patient, TriageAudit
 from . import wait_model
 from .booking import appointment_to_out
 
-ELDERLY_AGE = 60  # ml/generate_dataset.py ke saath mela hua
-AGING_TOKENS = 10  # Medium/Low: Low patient ko ziyada se zyada itne tokens tak peeche rakha ja sakta hai
+ELDERLY_AGE = 60  # matches ml/generate_dataset.py
+AGING_TOKENS = 10  # Medium/Low: a Low patient can be held back by at most this many tokens
 
 
 def sort_key(a: Appointment):
-    """Queue me tarteeb. Chhota key = pehle bulaya jaye ga."""
+    """Queue order. A smaller key is called first."""
     if a.priority <= 2:
         return (a.priority, a.token_no, a.token_no)
     return (3, a.priority * AGING_TOKENS + a.token_no, a.token_no)
@@ -46,8 +46,8 @@ def _load_state(db: Session, doctor: Doctor, day: date):
 
 
 def _estimates(db: Session, doctor: Doctor, serving, waiting, completed, include_new: bool = False):
-    """Waiting list ke har patient (aur chahein to ek naye aane wale) ke liye andaza.
-    Har item: dict(est, low, high, method). low/high formula me None hote hain."""
+    """Estimate for each waiting patient (and optionally one new arrival).
+    Each item: dict(est, low, high, method). low/high are None for the formula."""
     avg = doctor.avg_consult_minutes
     now = datetime.now()
     department = db.get(Department, doctor.department_id).name
@@ -83,7 +83,7 @@ def _estimates(db: Session, doctor: Doctor, serving, waiting, completed, include
         return [dict(est=(avg if serving else 0) + i * avg, low=None, high=None, method="formula")
                 for i in range(slots)]
 
-    # Peeche wale patient ka wait aage wale se kam nahi ho sakta
+    # A patient further back cannot have a shorter wait than the one in front
     out, p_max, lo_max, hi_max = [], 0.0, 0.0, 0.0
     for p, lo, hi in predictions:
         p_max, lo_max, hi_max = max(p_max, p), max(lo_max, lo), max(hi_max, hi)
@@ -103,7 +103,7 @@ def _entry(db: Session, appt: Appointment, position, est) -> dict:
 
 
 def build_queue(db: Session, doctor: Doctor, day: date) -> list[dict]:
-    """Doctor ki us din ki poori queue: pehle consultation wala, phir waiting (order me), phir finished."""
+    """The doctor's full queue for that day: the patient in consultation first, then waiting (in order), then finished."""
     serving, waiting, finished, completed = _load_state(db, doctor, day)
     estimates = _estimates(db, doctor, serving, waiting, completed)
 
@@ -118,19 +118,19 @@ def build_queue(db: Session, doctor: Doctor, day: date) -> list[dict]:
 
 
 def people_in_queue(db: Session, doctor: Doctor, day: date) -> int:
-    """Abhi queue me kitne log hain (andar wala + waiting)."""
+    """How many people are in the queue now (inside + waiting)."""
     serving, waiting, _finished, _completed = _load_state(db, doctor, day)
     return len(serving) + len(waiting)
 
 
 def estimate_for_new(db: Session, doctor: Doctor, day: date) -> dict:
-    """Agar abhi koi naya patient queue me aaye to uska andaza."""
+    """The estimate if a new patient joins the queue now."""
     serving, waiting, _finished, completed = _load_state(db, doctor, day)
     return _estimates(db, doctor, serving, waiting, completed, include_new=True)[-1]
 
 
 def next_waiting(db: Session, doctor_id: int, day: date):
-    """Agla patient: queue me sab se upar wala (wahi jo position 1 par nazar aata hai)."""
+    """The next patient: the top of the queue (the one shown at position 1)."""
     waiting = db.scalars(
         select(Appointment).where(Appointment.doctor_id == doctor_id,
                                   Appointment.appointment_date == day,

@@ -23,7 +23,7 @@ def register_patient(data: PatientRegister, db: Session = Depends(get_db)):
     user = User(name=data.name, email=email,
                 password_hash=hash_password(data.password), role="patient")
     db.add(user)
-    db.flush()  # user.id mil jati hai
+    db.flush()  # gets user.id
 
     db.add(Patient(user_id=user.id, name=data.name, age=data.age,
                    gender=data.gender, phone=data.phone))
@@ -34,7 +34,7 @@ def register_patient(data: PatientRegister, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=Token)
 def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    """Login. Form me 'username' field me email likhein."""
+    """Login. Put the email in the form's 'username' field."""
     user = db.scalar(select(User).where(User.email == form.username.lower()))
     if user is None or not verify_password(form.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect email or password.")
@@ -45,5 +45,5 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
 
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Abhi login user kaun hai."""
+    """Who is the currently logged-in user."""
     return user_out(db, current_user)

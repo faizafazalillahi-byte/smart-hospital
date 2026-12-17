@@ -1,7 +1,7 @@
-"""Triage: AI model + safety rules se patient ki priority (1 Critical ... 4 Low).
+"""Triage: patient priority from the AI model + safety rules (1 Critical ... 4 Low).
 
-AI sirf madadgar (decision support) hai. Final faisla staff/doctor ka hai, aur wo override kar sakte hain.
-Model file na ho to rules se kaam chalta hai (system band nahi hota).
+The AI is only an aid (decision support). The final decision belongs to the staff or doctor, who can override it.
+If the model file is missing, the rules are used (the system does not stop).
 """
 import logging
 import os
@@ -65,7 +65,7 @@ def assess(age: int, vitals: dict, symptoms: list[str]) -> dict:
             X = pd.DataFrame([row])[bundle["features"]]
             proba = bundle["pipeline"].predict_proba(X)[0]
             classes = bundle["classes"]
-            expected_cost = proba @ np.array(bundle["cost_matrix"])          # har andaze ka expected nuqsan
+            expected_cost = proba @ np.array(bundle["cost_matrix"])          # expected loss for each estimate
             model_priority = int(classes[int(expected_cost.argmin())])
             probabilities = {PRIORITY_LABELS[c]: round(float(p), 3) for c, p in zip(classes, proba)}
         except Exception:
@@ -74,7 +74,7 @@ def assess(age: int, vitals: dict, symptoms: list[str]) -> dict:
 
     rule_priority = floor if floor < 4 else None
     if model_priority is None:
-        # AI nahi: rules lage to wo, warna Medium (bina kisi buniyad ke Low nahi kehte)
+        # No AI: use the rules if any apply, otherwise Medium (never Low without a reason)
         final, method = (floor if floor < 4 else 3), "rules"
     else:
         final, method = min(model_priority, floor), "ai+rules"

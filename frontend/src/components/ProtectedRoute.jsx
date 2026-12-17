@@ -2,7 +2,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth, homeFor } from "../context/AuthContext.jsx";
 import Spinner from "./Spinner.jsx";
 
-// Sirf login user (aur agar roles diye hon to sirf wohi roles) andar ja sakte hain
+// Only logged-in users (and only the given roles, if roles are set) can enter
 export default function ProtectedRoute({ roles, children }) {
   const { user, ready } = useAuth();
   const location = useLocation();

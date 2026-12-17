@@ -1,5 +1,5 @@
-"""Email aur SMS ke asli code paths: local SMTP server aur local HTTP server (Twilio ki jagah) par.
-Ye Twilio ya kisi asli email provider ko test nahi karte. Sirf ye check karte hain ke message sahi format me jata hai."""
+"""Real email and SMS code paths, on a local SMTP server and a local HTTP server (in place of Twilio).
+These do not test Twilio or any real email provider. They only check that the message is sent in the right format."""
 import base64
 import json
 import threading
@@ -50,10 +50,10 @@ def test_email_is_delivered_over_smtp(smtp_server):
 
 def test_email_failure_is_logged_not_raised(monkeypatch, tmp_path):
     monkeypatch.setenv("SMTP_HOST", "127.0.0.1")
-    monkeypatch.setenv("SMTP_PORT", "1")                      # koi server nahi
+    monkeypatch.setenv("SMTP_PORT", "1")                      # no server
     monkeypatch.setenv("SMTP_STARTTLS", "0")
     monkeypatch.setattr(N, "OUTBOX", tmp_path / "outbox.log")
-    N.send_email("x@test.com", "Subject", "Body")              # exception nahi aana chahiye
+    N.send_email("x@test.com", "Subject", "Body")              # no exception should be raised
     assert "email-failed" in (tmp_path / "outbox.log").read_text()
 
 

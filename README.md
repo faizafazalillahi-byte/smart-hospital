@@ -1,55 +1,57 @@
 # AI-Based Smart Hospital Queue & Resource Management System
 
-Ye ek web-based hospital system hai. Patient ghar se doctor ki availability aur timing dekh kar **digital token** leta hai,
-apni **queue position aur estimated waiting time** (AI se) live dekhta hai. Doctor aur staff apni queue aur doctors manage karte hain.
-**AI** waiting time predict karta hai aur patient ki **urgency (triage)** nikalta hai, taake emergency patient aage aa jaye.
+A web-based hospital system. Patients book a **digital token** from home after checking a doctor's availability and hours, and follow their **queue position and estimated waiting time** live (using AI). Doctors and staff manage their queues and doctors.
+The **AI** predicts the waiting time and assigns each patient an **urgency level (triage)**, so emergency patients are seen first.
 
-**Website ki zubaan English hai** (screens, buttons, error messages). Ye guide (README, docs) Roman Urdu me hai, aur buttons ke naam wahi hain jo website par nazar aate hain.
+The website is in English (screens, buttons, error messages). This guide is in English too, and button names match what is shown on the website.
 
-## Kya kya hai
+## Who does what
 
-| Kaun | Kya kar sakta hai |
+| User | What they can do |
 |---|---|
-| **Patient** | Register/Login, doctors ki timing dekhna, token book/cancel, **live queue** (position, AI wait, range) |
-| **Reception** | Walk-in token, **"sab se kam intezar wala doctor" ka mashwara**, queue, **triage** (vitals + alamaat), priority override, **beds** dena/khali karna |
-| **Doctor** | Apni queue, **Next patient**, complete, no-show, triage/override, chutti par jana |
-| **Admin** | **Dashboard** (aaj ke numbers, charts, doctors ki masroofiyat, AI par nigrani), **doctors manage** karna (naya doctor, room, average waqt, **timing / schedule**), **rooms aur beds**, staff accounts |
+| **Patient** | Register and log in, view doctor timings, book and cancel tokens, follow the **live queue** (position, AI wait, range) |
+| **Reception** | Walk-in tokens, the **"shortest wait" doctor suggestion**, queue, **triage** (vitals and symptoms), priority override, assign and release **beds** |
+| **Doctor** | Own queue, **call next patient**, complete, no-show, triage and override, go on leave |
+| **Admin** | **Dashboard** (today's numbers, charts, doctor utilization, AI oversight), **manage doctors** (new doctor, room, average time, **timings / schedule**), **rooms and beds**, staff accounts |
 
-**Khaas features:** live updates (WebSocket) | AI wait-time (andaza + 80% range) | AI triage + safety rules + staff override + audit log |
-priority queue (aging ke saath, taake Low patient bhooka na mare) | doctor ka mashwara (greedy) aur beds ka intezam | admin analytics | FCFS vs naye system ka simulation | role-based access | model na ho to purane formula/rules par fallback.
+**Key features:** live updates (WebSocket), AI wait time (estimate + 80% range), AI triage + safety rules + staff override + audit log, priority queue (with aging, so Low-priority patients are not stuck forever), doctor suggestion (greedy) and bed management, admin analytics, FCFS vs new-system simulation, role-based access, fallback to the old formula and rules if a model file is missing.
 
 ## Documentation
 
-- `docs/OVERVIEW.md`: short project overview (English)
-- `docs/LEARNING_ROADMAP.md`: what to learn, in order (Roman Urdu)
+- `docs/OVERVIEW.md`: short project overview
+- `docs/LEARNING_ROADMAP.md`: what to learn, in order
 - `docs/PROJECT_DOCUMENTATION.md`: full technical documentation
 
-## Ab tak ke stages
+## Build stages
 
-| Stage | Kya bana |
+| Stage | What was built |
 |---|---|
 | 1 | Database tables (PostgreSQL + SQLAlchemy) |
-| 2 | Register/Login (JWT, bcrypt), roles |
+| 2 | Register and login (JWT, bcrypt), roles |
 | 3 | Departments, doctors, schedules, token booking |
-| 4 | Queue (FCFS), call-next, complete, no-show |
+| 4 | Queue (FCFS), call next, complete, no-show |
 | 5 | React frontend: login, doctors, booking, my tokens |
-| 6 | Live queue page, Doctor panel, Reception panel |
-| 7 | WebSocket (turant live updates, auto-reconnect) |
+| 6 | Live queue page, doctor panel, reception panel |
+| 7 | WebSocket (instant live updates, auto-reconnect) |
 | 8 | AI wait-time prediction |
-| 9 | AI triage + priority queue + override + audit log |
-| 10 | Admin dashboard (charts, analytics), rooms/beds, doctor management, doctor ka mashwara |
-| 11 | Simulation: purana tareeqa (FCFS) vs naya system (graphs aur tables report ke liye) |
+| 9 | AI triage, priority queue, override, audit log |
+| 10 | Admin dashboard (charts, analytics), rooms and beds, doctor management, doctor suggestion |
+| 11 | Simulation: old way (FCFS) vs new system (graphs and tables for the report) |
+| 12 | Multiple hospitals |
+| 13 | Notifications, feedback, late arrival, doctor notices, profile, CSV report |
+| 14 | Admin Tokens and Patients tab |
+| 15 | Email and SMS adapters, response time benchmark, doctor specialization edit |
 
-**Abhi baqi:** SMS gateway ko asal se jorna (account chahiye), deployment, final report aur PPT. Notifications, feedback, profile aur CSV report ho chuke hain (neeche Stage 13).
+**Still open:** connecting a real SMS gateway (needs an account), deployment, the final report and slides. Notifications, feedback, profile and CSV report are done (see Stage 13 below).
 
 ## Tech stack
 
-| Hissa | Technology |
+| Part | Technology |
 |---|---|
 | Frontend | React 19, Vite, Tailwind CSS, React Router |
 | Backend | Python, FastAPI, SQLAlchemy, Pydantic, JWT, bcrypt |
 | Database | PostgreSQL |
-| AI/ML | scikit-learn (Gradient Boosting), pandas, NumPy, joblib, matplotlib |
+| AI / ML | scikit-learn (Gradient Boosting), pandas, NumPy, joblib, matplotlib |
 | Live updates | WebSocket |
 | Testing | pytest (77 tests) |
 
@@ -59,30 +61,29 @@ priority queue (aging ke saath, taake Low patient bhooka na mare) | doctor ka ma
      ├── backend/      FastAPI server: app/ (routers, services), tests/, seed_demo.py, create_admin.py
      ├── frontend/     React website: src/pages, components, hooks, context
      ├── ml/           AI: dataset generators, training scripts, reports/
-     ├── docs/         ARCHITECTURE.md, API.md, VIVA_NOTES.md
-     └── *.bat         Windows ke liye chalane wale scripts
+     ├── docs/         ARCHITECTURE.md, API.md, VIVA_NOTES.md and other documents
+     └── *.bat         Windows scripts for setup and running
 
-## Pehli baar setup (Windows)
+## First-time setup (Windows)
 
-**Pehle ye install hona chahiye:** Python 3.11 ya 3.12 (install me "Add to PATH" tick), Node.js 20.19+ ya 22.12+ (`node -v` se check),
-PostgreSQL (pgAdmin ke saath), Git, VS Code.
+**Install these first:** Python 3.11 or 3.12 (tick "Add to PATH" during install), Node.js 20.19+ or 22.12+ (check with `node -v`), PostgreSQL (with pgAdmin), Git, VS Code.
 
-1. **pgAdmin** kholein: Servers, PostgreSQL, **Databases par right-click, Create, Database**, naam: `smart_hospital`, Save.
-2. **`setup.bat`** par double-click. Libraries install hongi (5 se 10 minute). Ye `backend\.env` bhi bana deta hai (login ki `SECRET_KEY` khud random bana deta hai).
-3. **`backend\.env`** VS Code me kholein aur `YOUR_PASSWORD` ki jagah apna PostgreSQL password likhein. Save karein.
-4. **`init_database.bat`** chalayein. Tables aur demo accounts ban jayenge.
-5. **`train_models.bat`** chalayein (2 se 3 minute). Dono AI models train honge aur simulation chalegi (graphs `ml\reports` me).
-6. Do jagah chalayein (dono khule rehne chahiye):
+1. Open **pgAdmin**: Servers, PostgreSQL, **right-click Databases, Create, Database**, name: `smart_hospital`, Save.
+2. Double-click **`setup.bat`**. Libraries are installed (5 to 10 minutes). It also creates `backend\.env` (the login `SECRET_KEY` is generated randomly).
+3. Open **`backend\.env`** in VS Code, replace `YOUR_PASSWORD` with your PostgreSQL password, and save.
+4. Run **`init_database.bat`**. Tables and demo accounts are created.
+5. Run **`train_models.bat`** (2 to 3 minutes). Both AI models are trained and the simulation runs (graphs go to `ml\reports`).
+6. Start two windows (both must stay open):
    - **`run_backend.bat`**: server, `http://127.0.0.1:8000/docs`
    - **`run_frontend.bat`**: website, **`http://localhost:5173`**
 
-**Agar .bat file na chale, ye commands terminal me (project ke main folder se):**
+**If the .bat files do not work, run these commands in a terminal from the project's main folder:**
 
     cd backend
     python -m venv venv
     venv\Scripts\activate
     pip install -r requirements.txt -r requirements-dev.txt -r ..\ml\requirements.txt
-    python make_env.py                (.env banata hai, phir .env me apna PostgreSQL password likhein)
+    python make_env.py                (creates .env; then write your PostgreSQL password in .env)
     python create_tables.py
     python seed_demo.py
     cd ..
@@ -94,136 +95,132 @@ PostgreSQL (pgAdmin ke saath), Git, VS Code.
     cd backend
     uvicorn app.main:app --reload
 
-    (naye terminal me)
+    (in a new terminal)
     cd frontend
     npm install
     npm run dev
 
-## Demo accounts (`seed_demo.py` banata hai, sirf testing ke liye)
+## Demo accounts (created by `seed_demo.py`, for testing only)
 
 | Role | Email | Password |
 |---|---|---|
-| Doctor | `ahmed@hospital.com` (ya `sara@`, `bilal@`) | `doctor123` |
+| Doctor | `ahmed@hospital.com` (or `sara@`, `bilal@`) | `doctor123` |
 | Reception | `reception@hospital.com` | `reception123` |
 | Admin | `admin@hospital.com` | `admin123` |
-| Patient | website par **Register** karke khud banayein | |
+| Patient | Register on the website | |
 
-Asli admin banane ke liye: `python create_admin.py`. **Demo passwords asli use me kabhi na rakhein.**
+To create a real admin: `python create_admin.py`. **Never use the demo passwords in real use.**
 
-## 5 minute ka demo (3 browser/window chahiye)
+## 5-minute demo (you need 3 browser windows)
 
-Ek hi browser me login ek jagah save hota hai, is liye: **Chrome normal** (Reception), **Chrome Incognito** (Patient), **Edge/Firefox** (Doctor).
+One browser keeps one login, so use: **Chrome normal** (reception), **Chrome Incognito** (patient), **Edge or Firefox** (doctor).
 
-1. **Patient:** Register, Doctors, **Book a token** (date: aaj ki), phir **View live queue**.
-2. **Reception:** 2-3 walk-in tokens banayein. Token slip par AI wait aur range nazar aaye gi, aur doctor ke menu ke neeche **"Shortest wait"** ka mashwara aaye ga (doosre doctor ka naam, wait aur ek click se chunna).
-3. **Reception:** ek walk-in par **Start triage** (ya queue me **Triage**): oxygen 82, BP 78/50, heart rate 135, "Shortness of breath" tick, **Run triage**.
-   Priority **Critical** aaye gi (wajoohat ke saath), aur wo queue me sab se upar aa jaye ga. **Patient ka number live peeche chala jaye ga.**
-4. **Doctor:** waiting list me priority ke badges nazar aayenge. **Call next patient**: Critical wala pehle aaye ga. **Complete consultation** karein.
-5. **Doctor:** kisi patient par **Triage**, phir **Change priority** (wajah likh kar). Ye audit log me save hota hai.
-6. **Reception:** neeche **Beds** me Critical patient ko khali bed dein (**Assign bed**).
-7. **Admin** (`admin@hospital.com`): **Overview** me aaj ke numbers, charts aur AI par nigrani; **Rooms & Beds** me bed bhara hua (**Occupied**) live nazar aaye ga (aur wahin se **Release** bhi kar sakte hain); **Doctors** me naya doctor banayein, room dein, aur **Edit schedule** se uski timing set karein (timing ke baghair patient us ko book nahi kar sakta); **Users** me naya reception account.
-8. Patient ki screen par sab kuch bina refresh ke badalta rehta hai.
+1. **Patient:** Register, Doctors, **Book a token** (date: today), then **View live queue**.
+2. **Reception:** issue 2 or 3 walk-in tokens. The token slip shows the AI wait and range. Under the doctor menu, a **"Shortest wait"** suggestion appears (another doctor, with wait time, can be chosen in one click).
+3. **Reception:** on one walk-in, click **Start triage** (or **Triage** in the queue): oxygen 82, BP 78/50, heart rate 135, tick "Shortness of breath", click **Run triage**.
+   The priority will be **Critical** (with reasons), and that patient moves to the top of the queue. **The patient's number on the live page moves back.**
+4. **Doctor:** the waiting list shows priority badges. Click **Call next patient**: the Critical patient is called first. Then click **Complete consultation**.
+5. **Doctor:** on a patient, click **Triage**, then **Change priority** (enter a reason). This is saved in the audit log.
+6. **Reception:** under **Beds**, assign a free bed to the Critical patient (**Assign bed**).
+7. **Admin** (`admin@hospital.com`): **Overview** shows today's numbers, charts and AI oversight. **Rooms & Beds** shows an occupied bed live (you can click **Release** there). **Doctors**: create a new doctor, assign a room, and set hours with **Edit schedule** (a patient cannot book a doctor with no hours). **Users**: create a new reception account.
+8. On the patient's screen, everything updates live without a refresh.
 
 ## Tests
 
     cd backend
     venv\Scripts\activate
     pip install -r requirements-dev.txt
-    python -m pytest -q          (ya run_tests.bat)
+    python -m pytest -q          (or run_tests.bat)
 
-77 tests (login/roles, hospital scope, notifications, feedback, booking rules, queue, triage, beds/rooms, doctor management, analytics, WebSocket, AI fallback, simulation). Do tests AI models ke baghair skip ho jate hain.
-Ye asli database ko haath nahi lagate (apna khali SQLite use karte hain). PostgreSQL par chalane ke liye alag database `smart_hospital_test` banayein
-aur `TEST_DATABASE_URL` set karein. Asli `smart_hospital` par ye tests chalne se inkar kar dete hain, taake data na mite.
+77 tests cover login and roles, hospital scope, notifications, feedback, booking rules, queue, triage, beds and rooms, doctor management, analytics, WebSocket, AI fallback and the simulation. Two tests are skipped when the AI models are not trained.
+The tests do not touch the real database (they use a separate SQLite file). To run them on PostgreSQL, create a separate database `smart_hospital_test` and set `TEST_DATABASE_URL`. The tests refuse to run on a database whose name does not contain "test", so real data is not deleted.
 
-## Masail aur hal
+## Problems and fixes
 
-| Masla | Hal |
+| Problem | Fix |
 |---|---|
-| `python` / `npm` is not recognized | Python/Node install nahi ya PATH me nahi. VS Code band karke dobara kholein, phir bhi na chale to dobara install |
-| `password authentication failed` | `backend\.env` me password galat hai |
-| `database "smart_hospital" does not exist` | pgAdmin me database banayein (Step 1) |
-| Website par "Cannot connect to the server" | Backend nahi chal raha: `run_backend.bat` |
-| Doctors list khali | `init_database.bat` (ya `python seed_demo.py`) chalayein |
-| Booking par "The doctor is not available on that day" / "The doctor's hours for today are over" | `python seed_demo.py` dobara chalayein (har din ki schedule add karta hai). Demo timing 8 baje se raat 11 baje hai |
-| Live page par "Live connection lost" (narangi dot) | Backend band hai, ya `pip install -r requirements.txt` dobara chalayein (WebSocket library `uvicorn[standard]` me hai) |
-| Live page par "AI estimate" nahi aata | `train_models.bat` chalayein, phir backend restart |
-| Port 5173 is already in use | Purana frontend terminal band karein (Ctrl + C), phir dobara chalayein |
-| Ek browser me doosra login pehle ko nikal deta hai | Incognito ya alag browser use karein |
+| `python` / `npm` is not recognized | Python or Node.js is not installed or not on PATH. Close and reopen VS Code. If it still fails, reinstall |
+| `password authentication failed` | The password in `backend\.env` is wrong |
+| `database "smart_hospital" does not exist` | Create the database in pgAdmin (step 1) |
+| Website shows "Cannot connect to the server" | The backend is not running: run `run_backend.bat` |
+| Doctors list is empty | Run `init_database.bat` (or `python seed_demo.py`) |
+| Booking says "The doctor is not available on that day" or "The doctor's hours for today are over" | Run `python seed_demo.py` again (it adds the daily schedule). Demo hours are 8:00 to 23:00 |
+| Live page shows "Live connection lost" (orange dot) | The backend is down, or run `pip install -r requirements.txt` again (the WebSocket library is in `uvicorn[standard]`) |
+| Live page does not show "AI estimate" | Run `train_models.bat`, then restart the backend |
+| Port 5173 is already in use | Close the old frontend window (Ctrl + C), then start it again |
+| A second login in the same browser logs out the first | Use Incognito or a different browser |
 
-## Ahem baatein (viva ke liye)
+## Important points (for viva)
 
-- **Dono AI models synthetic data par hain**, asli patients par nahi. Triage model **clinically validate nahi hua**; ye sirf **decision support** hai, final faisla doctor/nurse ka.
-- AI wait-time formula se sirf **lagbhag 11% behtar** hai (MAE 5.83 vs 6.55 minute), is liye range bhi di jati hai. Tafseel: `ml/README.md`.
-- Triage me Critical ki **recall 86%** hai, magar Critical ke alarm me se aadhe High patients ke hote hain (precision 47%). Ye jaan boojh kar safety ke liye hai.
-- **Simulation ka natija:** naye system me sab ka average intezar 36% kam aur Critical ka 73% kam (13.0 se 3.5 minute), lekin sirf priority queue average intezar kam nahi karti aur Low patient ka intezar barhata hai. Ye simulated hai aur uski assumptions `ml/README.md` me hain.
-- Admin dashboard ke numbers: "walk-in ka intezar" sirf walk-in patients ka hai (online token ka aane ka waqt maloom nahi hota). "Masroofiyat" = consultation me lagaya waqt / ab tak ki schedule ka waqt.
-- Live updates abhi ek server process me hain (zyada servers ke liye Redis chahiye). Ye "Future Work" hai.
-- Zyada notes: `docs/VIVA_NOTES.md`. Design: `docs/ARCHITECTURE.md`. API list: `docs/API.md`.
+- **Both AI models use synthetic data**, not real patients. The triage model has **not been clinically validated**. It is decision support only; the final decision is made by the doctor or nurse.
+- The AI wait-time estimate is only **about 11% better** than the formula (MAE 5.83 vs 6.55 minutes), so a range is shown too. Details: `ml/README.md`.
+- Triage **recall for Critical patients is 86%**, but about half of the patients flagged Critical are High patients (precision 47%). This is a deliberate safety choice.
+- **Simulation result:** in the new system, the average wait is 36% lower and the Critical wait is 73% lower (13.0 down to 3.5 minutes). However, a priority queue alone does not lower the average wait, and it increases the wait for Low-priority patients. This is simulated; the assumptions are in `ml/README.md`.
+- Admin dashboard: "walk-in wait" counts only walk-in patients (the arrival time of online tokens is not recorded). "Utilization" = time spent in consultation / scheduled time so far.
+- Live updates run in one server process (several servers would need Redis). This is future work.
+- More notes: `docs/VIVA_NOTES.md`. Design: `docs/ARCHITECTURE.md`. API list: `docs/API.md`.
 
 ## Multiple hospitals (Stage 12)
 
-Ek platform par kai hospitals chal sakte hain. Har hospital ke apne doctors, rooms, beds aur staff hain. Patients ek hi website par sab hospitals ke doctors dekh sakte hain (hospital dropdown se filter karke).
+One platform can run several hospitals. Each hospital has its own doctors, rooms, beds and staff. Patients see the doctors of all hospitals on one website (filter by hospital).
 
-| Role | Kya kar sakta hai |
+| Role | What they can do |
 |---|---|
-| **Platform admin** (`super_admin`) | Naya hospital banana, uska admin banana, hospital band/chalu karna. Overview me sab hospitals ka hisaab |
-| **Hospital admin** (`admin`) | Sirf apne hospital ke doctors, rooms/beds, staff, tokens aur dashboard |
-| **Reception / Doctor** | Sirf apne hospital ki queue, tokens aur beds |
-| **Patient** | Kisi bhi active hospital se token book karna |
+| **Platform admin** (`super_admin`) | Create a hospital, create its admin, open or close a hospital. Overview of all hospitals |
+| **Hospital admin** (`admin`) | Only their own hospital's doctors, rooms and beds, staff, tokens and dashboard |
+| **Reception / Doctor** | Only their own hospital's queue, tokens and beds |
+| **Patient** | Book a token at any open hospital |
 
-Band hospital me booking nahi hoti, aur uske doctors public list me nahi aate.
+A closed hospital does not accept bookings, and its doctors do not appear in the public list.
 
-Demo accounts (`seed_demo.py` banata hai): platform admin `platform@hospital.com` / `platform123`; Demo Hospital Daska: `admin@hospital.com` / `admin123`, `reception@hospital.com` / `reception123`; Demo Clinic Daska: `admin@clinic.com` / `admin123`, `reception@clinic.com` / `reception123`.
+Demo accounts (created by `seed_demo.py`): platform admin `platform@hospital.com` / `platform123`; Demo Hospital Daska: `admin@hospital.com` / `admin123`, `reception@hospital.com` / `reception123`; Demo Clinic Daska: `admin@clinic.com` / `admin123`, `reception@clinic.com` / `reception123`.
 
-**Purana database:** `create_tables.py` ya server shuru hone par `app/migrate.py` purane database me nayi columns (`hospital_id`) jorta hai aur purane data ko ek default hospital se jorta hai. Data nahi mitta.
+**Existing database:** `create_tables.py` or server start-up runs `app/migrate.py`. It adds the new `hospital_id` columns to an existing database and assigns old data to a default hospital. No data is deleted.
 
-## Notifications, feedback, profile aur report (Stage 13)
+## Notifications, feedback, profile and report (Stage 13)
 
-| Feature | Kahan | Kaise kaam karta hai |
+| Feature | Where | How it works |
 |---|---|---|
-| **Website notifications** | Navbar me **Notifications** button (count ke saath) | Token book hone par, bulaye jane se pehle ("turn is approaching"), bulaye jane par ("your turn"), doctor ka delay/emergency notice, aur staff ko late-arrival. Har 10 second me taaza hota hai aur WebSocket par foran |
-| **Turn approaching** | Patient ka live page | Position 2 par "Your turn is approaching" aur position 1 par "You are next" |
-| **Late arrival** | Patient ke live page par **Running late?** | Patient 5 se 30 minute bata sakta hai. Hospital staff ko notification jati hai |
-| **Doctor delay / emergency** | Doctor panel me **Notice to patients** | Queue ke sab patients aur hospital staff ko notification, aur patient ke live page par notice |
-| **Feedback** | Patient ke **My Tokens** par completed token par **Rate visit** | Ek visit par ek hi feedback. Admin dashboard par average rating aur taaza comments |
-| **Patient profile** | Navbar me **Profile** | Naam, umar, gender, phone badalna (email login ke liye fixed) |
-| **Doctor specialization** | Admin ke Doctors tab me naya doctor banate waqt | Doctors ki list me dikhti hai |
-| **CSV report** | Admin dashboard par **Download CSV** | Apne hospital ke tokens (tareekh, doctor, patient, source, status, waqt) |
+| **Website notifications** | **Notifications** button in the navbar (with a count) | Sent when a token is booked, when the patient's turn is approaching, when it is their turn, for a doctor's delay or emergency notice, and to staff for late arrivals. Refreshed every 10 seconds, and instantly over WebSocket |
+| **Turn approaching** | Patient's live page | Position 2 shows "Your turn is approaching"; position 1 shows "You are next" |
+| **Late arrival** | Patient's live page, **Running late?** | The patient can report 5 to 30 minutes late. Hospital staff get a notification |
+| **Doctor delay / emergency** | Doctor panel, **Notice to patients** | All patients in the queue and hospital staff get a notification, and the notice appears on the patients' live pages |
+| **Feedback** | **My Tokens**, completed token, **Rate visit** | One feedback per visit. The admin dashboard shows the average rating and recent comments |
+| **Patient profile** | **Profile** in the navbar | Name, age, gender and phone can be changed (email is fixed, it is the login) |
+| **Doctor specialization** | Admin, Doctors tab, when creating a doctor | Shown in the doctors list |
+| **CSV report** | Admin dashboard, **Download CSV** | Hospital's tokens (date, doctor, patient, source, status, times) |
 
-### Email aur SMS ki haqiqat (report me zaroor likhein)
+### Email and SMS (what is real and what is simulated)
 
-* **Website notifications: mukammal.** Database me save hoti hain aur app me dikhti hain.
-* **Email:** `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` (aur `.env` me `SMTP_FROM`) di jayein to asal email jata hai. Bina SMTP ke message `outbox.log` me likha jata hai. Asal SMTP server par abhi test nahi hua.
-* **SMS: abhi asal SMS nahi jata.** SMS gateway (jaise Twilio) ke liye account aur paise chahiye. Har SMS `outbox.log` me likha jata hai, taake dikhe ke kya bhejna tha. Gateway ko `app/services/notifications.py` ke `send_sms` me jora ja sakta hai.
+* **Website notifications: complete.** They are saved in the database and shown in the app.
+* **Email:** if `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` are set in `.env`, email is sent through that server. Without SMTP, the message is written to `outbox.log`. A real SMTP server has not been tested yet.
+* **SMS: real SMS is not sent yet.** An SMS gateway (for example Twilio) needs an account and credit. Every SMS is written to `outbox.log`, so you can see what would have been sent. A gateway can be connected in `app/services/notifications.py` (`send_sms`).
 
-Ye features ek server process par chalte hain (WebSocket aur notifications dono). Zyada servers ke liye Redis aur SMS gateway Future Work hain.
+These features run in one server process (WebSocket and notifications). Several servers would need Redis, and a real SMS gateway is future work.
 
+## Admin: Tokens and Patients (Stage 14)
 
-## Admin: Tokens & Patients (Stage 14)
+The admin dashboard has a **Tokens & Patients** tab: list tokens for any date, cancel a waiting token, and list the hospital's patients with their visit counts.
 
-Admin dashboard me **Tokens & Patients** tab: kisi bhi din ke tokens (date chun sakte hain), waiting token cancel karna, aur apne hospital ke patients ki list (visits ke saath).
+**Known limitation (write it in the report):** walk-in patients have no login, so each walk-in token creates a new patient record. If the same person comes twice as a walk-in, two separate records are created. Online patients (who have a login) keep one record. This applies only to walk-ins. A real system should match patients by national ID or phone number.
 
-**Known limitation (report me likhein):** walk-in patient ka account nahi hota, is liye har walk-in token naya patient record banata hai. Ek hi insaan do baar walk-in aaye to do alag records bante hain. Online patients (jinka login hai) ek hi record rakhte hain. Ye sirf walk-in ke liye hai, aur asli system me national ID ya phone se milana behtar hoga.
+## Email, SMS and response time (Stage 15)
 
+- **Email:** set `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` in `backend/.env` to send real email (for example with a Gmail app password). If left empty, email is written to `outbox.log`.
+- **SMS:** set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` to send real SMS through Twilio. If left empty, SMS is written to `outbox.log`.
+- Example lines for both are in `backend/.env.example` (as comments).
+- Both paths are tested in the test suite with local servers. A real Gmail or Twilio account has not been tested yet.
 
-## Email, SMS aur response time (Stage 15)
+**Response time:** activate the venv in the `backend` folder and run `python benchmark_api.py`. Results are saved to `docs\PERFORMANCE.md`.
 
-- **Email:** `backend/.env` me `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` bharein to asal email jata hai (Gmail app password ke saath). Khali chhor dein to email `outbox.log` me likha jata hai.
-- **SMS:** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` bharein to Twilio se asal SMS jata hai. Khali chhor dein to SMS `outbox.log` me likha jata hai.
-- Dono ke liye example lines `backend/.env.example` me hain (comment me).
-- Dono paths tests me local servers par check hote hain. Asli Gmail ya Twilio account par abhi test nahi hua.
+## Daska hospitals (for the demo)
 
-**Response time:** `backend` folder me venv active karke `python benchmark_api.py` chalayein. Results `docs\PERFORMANCE.md` me save hote hain.
+The proposal says the demo will use "selected hospitals in Daska". `backend/data/daska_hospitals.json` lists the hospitals found in online sources. **This is not a complete list.** Sources disagree on addresses and phone numbers, so each entry lists its sources and any conflicts.
 
+Before use, confirm each entry (government lists, Google Maps, and a call or visit to the hospital). If an entry is not confirmed, set `"include": false`.
 
-## Daska ke hospitals (demo ke liye)
-
-Proposal ke mutabiq demo "selected hospitals in Daska" par hona hai. `backend/data/daska_hospitals.json` me wo hospitals hain jo online sources me mile. **Ye poori list nahi hai.** Sources ek dusre se mail nahi khate (addresses aur phone numbers), is liye har entry ke saath sources aur conflicts likhe hain.
-
-Pehle har entry ko confirm karein (sarkari list, Google Maps, aur hospital se baat ya visit). Jo confirm na ho, usay `"include": false` kar dein.
-
-Import chalane ke liye (backend folder me, venv active):
+To import (in the backend folder, venv active):
 
     python import_hospitals.py
 
-Har hospital ko ek room, teen beds, ek admin, ek reception aur ek **Demo Doctor** milta hai. Ye asli doctors nahi hain. Demo logins ka format script ke output me hai. Real hospital ke naam demo me use karne se pehle supervisor se permission lein.
+Each hospital gets one room, three beds, one admin, one reception account and one **Demo Doctor**. The demo doctors are not real doctors. The demo login format is printed by the script. Get the supervisor's permission before using real hospital names in the demo.
