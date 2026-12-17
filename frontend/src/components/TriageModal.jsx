@@ -8,7 +8,7 @@ const empty = { heart_rate: "", bp_systolic: "", bp_diastolic: "", temperature: 
 
 const METHOD_TEXT = {
   "ai+rules": "AI model + safety rules",
-  rules: "Sirf safety rules (AI model maujood nahi)",
+  rules: "Safety rules only (AI model not available)",
 };
 
 export default function TriageModal({ entry, onClose, onChanged }) {
@@ -87,23 +87,23 @@ export default function TriageModal({ entry, onClose, onChanged }) {
             <h2 id="triage-title" className="text-lg font-bold">Triage: Token #{entry.token_no}</h2>
             <p className="text-sm text-slate-500">
               {entry.patient_name}
-              {entry.patient_age != null && ` · ${entry.patient_age} saal`}
+              {entry.patient_age != null && ` · ${entry.patient_age} years`}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Band karein"
+          <button type="button" onClick={onClose} aria-label="Close"
             className="rounded-md border border-slate-300 px-2.5 py-1 text-sm text-slate-600 hover:bg-slate-50">
-            Band
+            Close
           </button>
         </div>
 
         {!result ? (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
             {entry.triaged && (
-              <Alert type="info">Is patient ki triage pehle ho chuki hai. Naya assessment purane ko badal dega.</Alert>
+              <Alert type="info">This patient has already been triaged. A new assessment will replace the old one.</Alert>
             )}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="t-hr" className={labelCls}>Dil ki dhadkan (/min)</label>
+                <label htmlFor="t-hr" className={labelCls}>Heart rate (/min)</label>
                 <input id="t-hr" type="number" required min={20} max={250} className={inputCls}
                   value={form.heart_rate} onChange={set("heart_rate")} />
               </div>
@@ -113,29 +113,29 @@ export default function TriageModal({ entry, onClose, onChanged }) {
                   value={form.spo2} onChange={set("spo2")} />
               </div>
               <div>
-                <label htmlFor="t-sbp" className={labelCls}>BP upar wala</label>
+                <label htmlFor="t-sbp" className={labelCls}>Blood pressure (upper)</label>
                 <input id="t-sbp" type="number" required min={40} max={300} className={inputCls}
                   value={form.bp_systolic} onChange={set("bp_systolic")} />
               </div>
               <div>
-                <label htmlFor="t-dbp" className={labelCls}>BP neeche wala</label>
+                <label htmlFor="t-dbp" className={labelCls}>Blood pressure (lower)</label>
                 <input id="t-dbp" type="number" required min={20} max={200} className={inputCls}
                   value={form.bp_diastolic} onChange={set("bp_diastolic")} />
               </div>
               <div>
-                <label htmlFor="t-temp" className={labelCls}>Bukhar (C)</label>
+                <label htmlFor="t-temp" className={labelCls}>Temperature (C)</label>
                 <input id="t-temp" type="number" step="0.1" required min={30} max={45} className={inputCls}
                   value={form.temperature} onChange={set("temperature")} />
               </div>
               <div>
-                <label htmlFor="t-pain" className={labelCls}>Dard (0 se 10)</label>
+                <label htmlFor="t-pain" className={labelCls}>Pain (0 to 10)</label>
                 <input id="t-pain" type="number" required min={0} max={10} className={inputCls}
                   value={form.pain_level} onChange={set("pain_level")} />
               </div>
             </div>
 
             <fieldset>
-              <legend className={labelCls}>Alamaat (jo hon un par tick karein)</legend>
+              <legend className={labelCls}>Symptoms (tick all that apply)</legend>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {symptomList.map((s) => (
                   <label key={s.key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
@@ -148,17 +148,17 @@ export default function TriageModal({ entry, onClose, onChanged }) {
 
             <Alert type="error">{error}</Alert>
             <button type="submit" disabled={saving} className={`${btnPrimary} w-full`}>
-              {saving ? "Hisab ho raha hai..." : "Triage karein"}
+              {saving ? "Calculating..." : "Run triage"}
             </button>
             <p className="text-xs text-slate-500">
-              AI sirf madadgar hai. Final faisla doctor/nurse ka hai, aur wo neeche se priority badal sakte hain.
+              The AI is only an aid. The final decision belongs to the doctor/nurse, who can change the priority below.
             </p>
           </form>
         ) : (
           <div className="mt-4 space-y-4" data-testid="triage-result">
             <div className="rounded-xl bg-slate-50 p-4 text-center">
               <div className="text-xs font-semibold uppercase text-slate-500">
-                {overrideDone ? "Staff ne priority badli" : "Priority"}
+                {overrideDone ? "Priority changed by staff" : "Priority"}
               </div>
               <div className="mt-2 text-2xl"><PriorityBadge priority={shown.priority} /></div>
               {!overrideDone && (
@@ -170,12 +170,12 @@ export default function TriageModal({ entry, onClose, onChanged }) {
               <>
                 {result.model_label && result.rule_label && result.model_label !== result.rule_label && (
                   <Alert type="warning">
-                    AI ka andaza <b>{result.model_label}</b> tha, lekin safety rule ne <b>{result.rule_label}</b> kaha, is liye zyada urgent wala chuna gaya.
+                    The AI estimated <b>{result.model_label}</b>, but a safety rule said <b>{result.rule_label}</b>, so the more urgent one was chosen.
                   </Alert>
                 )}
                 {result.reasons.length > 0 && (
                   <div data-testid="triage-reasons">
-                    <div className="text-sm font-semibold">Safety rules ki wajoohat</div>
+                    <div className="text-sm font-semibold">Reasons (safety rules)</div>
                     <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-slate-700">
                       {result.reasons.map((r) => <li key={r}>{r}</li>)}
                     </ul>
@@ -183,16 +183,16 @@ export default function TriageModal({ entry, onClose, onChanged }) {
                 )}
                 {result.findings.length > 0 && (
                   <div data-testid="triage-findings">
-                    <div className="text-sm font-semibold">Normal se bahar vitals</div>
+                    <div className="text-sm font-semibold">Abnormal vitals</div>
                     <p className="mt-1 text-sm text-slate-700">{result.findings.join(" · ")}</p>
                   </div>
                 )}
                 {result.reasons.length === 0 && result.findings.length === 0 && (
-                  <p className="text-sm text-slate-600">Vitals normal hain aur koi khatarnak alamat nahi mili.</p>
+                  <p className="text-sm text-slate-600">Vitals are normal and no dangerous symptoms were found.</p>
                 )}
                 {result.probabilities && (
                   <div>
-                    <div className="text-sm font-semibold">AI ka imkaan</div>
+                    <div className="text-sm font-semibold">AI probabilities</div>
                     <div className="mt-1 space-y-1">
                       {Object.entries(result.probabilities).map(([name, p]) => (
                         <div key={name} className="flex items-center gap-2 text-xs">
@@ -208,28 +208,28 @@ export default function TriageModal({ entry, onClose, onChanged }) {
                 )}
 
                 <div className="rounded-xl border border-slate-200 p-3">
-                  <div className="text-sm font-semibold">Aap ko ye priority theek nahi lagti?</div>
-                  <p className="text-xs text-slate-500">Doctor/nurse priority badal sakte hain. Wajah likhna zaroori hai, aur ye record hota hai.</p>
+                  <div className="text-sm font-semibold">Disagree with this priority?</div>
+                  <p className="text-xs text-slate-500">A doctor or nurse can change the priority. A reason is required and is recorded.</p>
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                    <select aria-label="Nayi priority" className={inputCls} value={overridePriority}
+                    <select aria-label="New priority" className={inputCls} value={overridePriority}
                       onChange={(e) => setOverridePriority(e.target.value)}>
                       {Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                     </select>
-                    <input aria-label="Badalne ki wajah" className={`${inputCls} sm:col-span-2`} placeholder="Wajah (kam az kam 3 harf)"
+                    <input aria-label="Reason for change" className={`${inputCls} sm:col-span-2`} placeholder="Reason (at least 3 characters)"
                       value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
                   </div>
                   <button type="button" className={`${btnSecondary} mt-2 w-full`}
                     disabled={saving || overrideReason.trim().length < 3 || Number(overridePriority) === result.priority}
                     onClick={handleOverride}>
-                    Priority badlein
+                    Change priority
                   </button>
                 </div>
               </>
             )}
 
-            {overrideDone && <Alert type="success">Priority badal di gayi aur queue update ho gayi.</Alert>}
+            {overrideDone && <Alert type="success">Priority changed and the queue has been updated.</Alert>}
             <Alert type="error">{error}</Alert>
-            <button type="button" onClick={onClose} className={`${btnPrimary} w-full`}>Theek hai</button>
+            <button type="button" onClick={onClose} className={`${btnPrimary} w-full`}>Done</button>
           </div>
         )}
       </div>

@@ -21,7 +21,7 @@ def test_rules_unit():
     assert rule_floor(35, {**vitals, "heart_rate": 155}, [])[0] == 1                  # bade ke liye khatarnak
     reasons = rule_floor(30, {**vitals, "spo2": 82}, [])[1]
     assert len([r for r in reasons if "Oxygen" in r]) == 1                            # ek vital ki ek hi wajah
-    assert "Oxygen kam (91%)" in abnormal_findings(35, {**vitals, "spo2": 91})
+    assert "Low oxygen (91%)" in abnormal_findings(35, {**vitals, "spo2": 91})
 
 
 def test_critical_patient_jumps_the_queue(client, world):

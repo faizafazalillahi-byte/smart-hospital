@@ -1,4 +1,5 @@
 import { useState } from "react";
+import NotificationBell from "./NotificationBell.jsx";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth, homeFor } from "../context/AuthContext.jsx";
 
@@ -46,6 +47,9 @@ export default function Navbar() {
           </NavLink>
           {user?.role === "patient" && (
             <>
+              <NavLink to="/profile" onClick={close} className={linkCls}>
+                Profile
+              </NavLink>
               <NavLink to="/live" onClick={close} className={linkCls}>
                 Live Queue
               </NavLink>
@@ -62,9 +66,10 @@ export default function Navbar() {
 
           {user ? (
             <div className="mt-2 flex items-center gap-3 border-t border-slate-100 pt-3 md:mt-0 md:ml-3 md:border-0 md:pt-0">
+              <NotificationBell />
               <div className="text-sm leading-tight">
                 <div className="font-semibold text-slate-800">{user.name}</div>
-                <div className="text-xs capitalize text-slate-500">{user.role}</div>
+                <div className="text-xs capitalize text-slate-500">{user.role.replace("_", " ")}{user.hospital_name ? ` · ${user.hospital_name}` : ""}</div>
               </div>
               <button
                 type="button"

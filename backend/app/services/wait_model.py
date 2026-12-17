@@ -1,6 +1,6 @@
 """AI wait-time model ko load karke prediction deta hai.
 
-Model backend/ml/trained_models/wait_time_model.joblib me hota hai (backend/ml/train_wait_model.py banata hai).
+Model ml/trained_models/wait_time_model.joblib me hota hai (ml/train_wait_model.py banata hai).
 Agar model file na mile ya load na ho, to yahan se None wapas aata hai aur queue purane formula par chalti hai.
 Is liye system kabhi model ki wajah se band nahi hota.
 """
@@ -15,7 +15,7 @@ log = logging.getLogger("wait_model")
 
 # backend/app/services/wait_model.py  ->  parents[3] = smart-hospital folder
 ROOT = Path(__file__).resolve().parents[3]
-MODEL_PATH = Path(os.getenv("WAIT_MODEL_PATH", ROOT / "backend" / "ml" / "trained_models" / "wait_time_model.joblib"))
+MODEL_PATH = Path(os.getenv("WAIT_MODEL_PATH", ROOT / "ml" / "trained_models" / "wait_time_model.joblib"))
 MAX_WAIT_MINUTES = 480
 
 _lock = threading.Lock()
@@ -31,14 +31,14 @@ def _load():
             return _bundle
         _tried = True
         if not MODEL_PATH.exists():
-            log.warning("AI model nahi mila (%s). Wait-time purane formula se nikalega.", MODEL_PATH)
+            log.warning("AI model not found (%s). Wait times will use the old formula.", MODEL_PATH)
             return None
         try:
             import joblib
             _bundle = joblib.load(MODEL_PATH)
-            log.info("AI wait-time model load ho gaya: %s", _bundle.get("model_name"))
+            log.info("AI wait-time model loaded: %s", _bundle.get("model_name"))
         except Exception:
-            log.exception("AI model load nahi hua, formula use hoga.")
+            log.exception("AI model could not be loaded, the formula will be used.")
             _bundle = None
         return _bundle
 
@@ -66,7 +66,7 @@ def predict_waits(rows: list[dict]):
         low = bundle["pipeline_low"].predict(X)
         high = bundle["pipeline_high"].predict(X)
     except Exception:
-        log.exception("AI prediction fail hui, formula use hoga.")
+        log.exception("AI prediction failed, the formula will be used.")
         return None
 
     result = []

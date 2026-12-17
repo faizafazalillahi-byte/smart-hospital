@@ -117,6 +117,12 @@ def build_queue(db: Session, doctor: Doctor, day: date) -> list[dict]:
     return entries
 
 
+def people_in_queue(db: Session, doctor: Doctor, day: date) -> int:
+    """Abhi queue me kitne log hain (andar wala + waiting)."""
+    serving, waiting, _finished, _completed = _load_state(db, doctor, day)
+    return len(serving) + len(waiting)
+
+
 def estimate_for_new(db: Session, doctor: Doctor, day: date) -> dict:
     """Agar abhi koi naya patient queue me aaye to uska andaza."""
     serving, waiting, _finished, completed = _load_state(db, doctor, day)

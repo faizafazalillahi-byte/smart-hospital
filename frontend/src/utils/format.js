@@ -24,8 +24,8 @@ export function formatDate(str) {
 }
 
 export function relativeDay(str) {
-  if (str === todayStr()) return "Aaj";
-  if (str === addDaysStr(1)) return "Kal";
+  if (str === todayStr()) return "Today";
+  if (str === addDaysStr(1)) return "Tomorrow";
   return null;
 }
 

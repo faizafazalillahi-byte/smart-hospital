@@ -14,7 +14,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     """Har protected API me token check karke current user deta hai."""
     error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Token galat ya expire ho gaya. Dobara login karein.",
+        detail="Your session is invalid or has expired. Please log in again.",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
@@ -35,7 +35,7 @@ def require_roles(*allowed_roles: str):
         if user.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Aap ko is kaam ki ijazat nahi hai.",
+                detail="You are not allowed to do this.",
             )
         return user
     checker.allowed_roles = allowed_roles   # docs generate karne ke liye (generate_api_docs.py)

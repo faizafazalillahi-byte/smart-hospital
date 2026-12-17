@@ -16,7 +16,7 @@ from .triage_rules import PRIORITY_LABELS, SYMPTOMS, abnormal_findings, rule_flo
 log = logging.getLogger("triage")
 
 ROOT = Path(__file__).resolve().parents[3]
-MODEL_PATH = Path(os.getenv("TRIAGE_MODEL_PATH", ROOT / "backend" / "ml" / "trained_models" / "triage_model.joblib"))
+MODEL_PATH = Path(os.getenv("TRIAGE_MODEL_PATH", ROOT / "ml" / "trained_models" / "triage_model.joblib"))
 
 _lock = threading.Lock()
 _bundle = None
@@ -30,14 +30,14 @@ def _load():
             return _bundle
         _tried = True
         if not MODEL_PATH.exists():
-            log.warning("Triage AI model nahi mila (%s). Sirf safety rules chalenge.", MODEL_PATH)
+            log.warning("Triage AI model not found (%s). Only safety rules will run.", MODEL_PATH)
             return None
         try:
             import joblib
             _bundle = joblib.load(MODEL_PATH)
-            log.info("Triage model load ho gaya: %s", _bundle.get("model_name"))
+            log.info("Triage model loaded: %s", _bundle.get("model_name"))
         except Exception:
-            log.exception("Triage model load nahi hua, sirf rules chalenge.")
+            log.exception("Triage model could not be loaded, only rules will run.")
             _bundle = None
         return _bundle
 
@@ -69,7 +69,7 @@ def assess(age: int, vitals: dict, symptoms: list[str]) -> dict:
             model_priority = int(classes[int(expected_cost.argmin())])
             probabilities = {PRIORITY_LABELS[c]: round(float(p), 3) for c, p in zip(classes, proba)}
         except Exception:
-            log.exception("Triage prediction fail hui, sirf rules chalenge.")
+            log.exception("Triage prediction failed, only rules will run.")
             model_priority, probabilities = None, None
 
     rule_priority = floor if floor < 4 else None

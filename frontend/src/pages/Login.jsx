@@ -35,11 +35,11 @@ export default function Login() {
     <div className="mx-auto max-w-md">
       <div className={cardCls}>
         <h1 className="text-xl font-bold">Login</h1>
-        <p className="mb-5 mt-1 text-sm text-slate-500">Apne account me daakhil hon.</p>
+        <p className="mb-5 mt-1 text-sm text-slate-500">Sign in to your account.</p>
 
         {location.state?.from && (
           <div className="mb-4">
-            <Alert type="info">Is page ke liye pehle login karein.</Alert>
+            <Alert type="info">Please log in to open that page.</Alert>
           </div>
         )}
 
@@ -58,13 +58,13 @@ export default function Login() {
           <Alert type="error">{error}</Alert>
 
           <button type="submit" disabled={loading} className={`${btnPrimary} w-full`}>
-            {loading ? "Login ho raha hai..." : "Login"}
+            {loading ? "Logging in..." : "Login"}
           </button>
         </form>
 
         <p className="mt-5 text-center text-sm text-slate-600">
-          Naya account chahiye?{" "}
-          <Link to="/register" className="font-semibold text-teal-700 hover:underline">Register karein</Link>
+          Need an account?{" "}
+          <Link to="/register" className="font-semibold text-teal-700 hover:underline">Register</Link>
         </p>
       </div>
     </div>

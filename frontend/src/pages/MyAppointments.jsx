@@ -4,7 +4,7 @@ import { api } from "../api/client.js";
 import Alert from "../components/Alert.jsx";
 import Spinner from "../components/Spinner.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
-import { btnDanger, btnPrimary, btnSecondary, cardCls } from "../components/ui.js";
+import { btnDanger, btnPrimary, btnSecondary, cardCls, inputCls } from "../components/ui.js";
 import { formatDate, relativeDay } from "../utils/format.js";
 
 export default function MyAppointments() {
@@ -22,7 +22,7 @@ export default function MyAppointments() {
   }, [load]);
 
   async function handleCancel(appt) {
-    if (!window.confirm(`Token #${appt.token_no} (${appt.doctor_name}) cancel karna hai?`)) return;
+    if (!window.confirm(`Cancel token #${appt.token_no} (${appt.doctor_name})?`)) return;
     setBusyId(appt.id);
     try {
       await api.cancelAppointment(appt.id);
@@ -37,10 +37,10 @@ export default function MyAppointments() {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Mere Tokens</h1>
+        <h1 className="text-2xl font-bold">My Tokens</h1>
         <div className="flex gap-2">
           <button type="button" onClick={load} className={btnSecondary}>Refresh</button>
-          <Link to="/doctors" className={btnPrimary}>Naya token</Link>
+          <Link to="/doctors" className={btnPrimary}>New token</Link>
         </div>
       </div>
 
@@ -51,7 +51,7 @@ export default function MyAppointments() {
           <Spinner />
         ) : items && items.length === 0 ? (
           <div className={`${cardCls} text-center text-slate-500`}>
-            Abhi koi token nahi hai. <Link to="/doctors" className="font-semibold text-teal-700 hover:underline">Doctor chunein</Link>
+            You have no tokens yet. <Link to="/doctors" className="font-semibold text-teal-700 hover:underline">Choose a doctor</Link>
           </div>
         ) : (
           items?.map((a) => (
@@ -69,6 +69,7 @@ export default function MyAppointments() {
                 </div>
                 <div className="mt-1.5"><StatusBadge status={a.status} /></div>
               </div>
+              {a.status === "completed" && <FeedbackButton appointmentId={a.id} />}
               {a.status === "waiting" && (
                 <button type="button" className={btnDanger} disabled={busyId === a.id}
                   onClick={() => handleCancel(a)}>
@@ -80,5 +81,44 @@ export default function MyAppointments() {
         )}
       </div>
     </div>
+  );
+}
+
+
+function FeedbackButton({ appointmentId }) {
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState("5");
+  const [comment, setComment] = useState("");
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+
+  if (done) return <span className="text-xs font-semibold text-green-700">Thank you for your feedback</span>;
+  if (!open) return <button type="button" className={btnSecondary} onClick={() => setOpen(true)}>Rate visit</button>;
+
+  async function send(e) {
+    e.preventDefault();
+    setError("");
+    try {
+      await api.giveFeedback({ appointment_id: appointmentId, rating: Number(rating), comment: comment.trim() || null });
+      setDone(true);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  return (
+    <form onSubmit={send} className="w-64 space-y-2" data-testid="feedback-form">
+      <select aria-label="Rating" className={inputCls} value={rating} onChange={(e) => setRating(e.target.value)}>
+        <option value="5">5 - Excellent</option>
+        <option value="4">4 - Good</option>
+        <option value="3">3 - Okay</option>
+        <option value="2">2 - Poor</option>
+        <option value="1">1 - Very poor</option>
+      </select>
+      <input aria-label="Comment" maxLength={500} placeholder="Comment (optional)" className={inputCls}
+        value={comment} onChange={(e) => setComment(e.target.value)} />
+      <button type="submit" className={btnPrimary}>Send feedback</button>
+      <Alert type="error">{error}</Alert>
+    </form>
   );
 }

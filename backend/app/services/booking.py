@@ -5,8 +5,9 @@ from fastapi import HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from ..models import Doctor, DoctorSchedule, Appointment, Patient, User
+from ..models import Appointment, Doctor, DoctorSchedule, Hospital, Patient, User
 from ..realtime import notify
+from .notifications import notify_patient
 
 MAX_DAYS_AHEAD = 14
 
@@ -39,26 +40,29 @@ def check_bookable(db: Session, doctor: Doctor, day: date):
     booked = count_booked(db, doctor.id, day)
 
     today = date.today()
+    hospital = db.get(Hospital, doctor.hospital_id) if doctor.hospital_id else None
+    if hospital is not None and not hospital.is_active:
+        return False, "This hospital is not accepting bookings right now.", schedules, capacity, booked
     if not doctor.is_available:
-        return False, "Doctor abhi available nahi hain.", schedules, capacity, booked
+        return False, "The doctor is not available right now.", schedules, capacity, booked
     if day < today:
-        return False, "Purani date par booking nahi ho sakti.", schedules, capacity, booked
+        return False, "Bookings cannot be made for a past date.", schedules, capacity, booked
     if day > today + timedelta(days=MAX_DAYS_AHEAD):
-        return False, f"Sirf agle {MAX_DAYS_AHEAD} din tak booking hoti hai.", schedules, capacity, booked
+        return False, f"Bookings are only open for the next {MAX_DAYS_AHEAD} days.", schedules, capacity, booked
     if not schedules:
-        return False, "Doctor us din available nahi hain.", schedules, capacity, booked
+        return False, "The doctor is not available on that day.", schedules, capacity, booked
     if day == today and datetime.now().time() >= max(s.end_time for s in schedules):
-        return False, "Doctor ka aaj ka time khatam ho chuka hai.", schedules, capacity, booked
+        return False, "The doctor's hours for today are over.", schedules, capacity, booked
     if booked >= capacity:
-        return False, "Is din ke saare tokens book ho chuke hain.", schedules, capacity, booked
-    return True, "Booking available hai.", schedules, capacity, booked
+        return False, "All tokens for this day are booked.", schedules, capacity, booked
+    return True, "Booking is available.", schedules, capacity, booked
 
 
 def book_token(db: Session, patient: Patient, doctor_id: int, day: date, source: str) -> Appointment:
     # Doctor row lock: do log ek saath booking karein to token number na takraye (PostgreSQL)
     doctor = db.scalar(select(Doctor).where(Doctor.id == doctor_id).with_for_update())
     if doctor is None:
-        raise HTTPException(status_code=404, detail="Doctor nahi mila.")
+        raise HTTPException(status_code=404, detail="Doctor not found.")
 
     ok, message, _, _, _ = check_bookable(db, doctor, day)
     if not ok:
@@ -73,7 +77,7 @@ def book_token(db: Session, patient: Patient, doctor_id: int, day: date, source:
         )
     )
     if duplicate:
-        raise HTTPException(status_code=400, detail="Aap ka is doctor ke saath is din ka token pehle se hai.")
+        raise HTTPException(status_code=400, detail="You already have a token with this doctor for this day.")
 
     # Cancelled tokens bhi ginte hain, taake token number dobara use na ho
     last_token = db.scalar(
@@ -89,6 +93,9 @@ def book_token(db: Session, patient: Patient, doctor_id: int, day: date, source:
     db.commit()
     db.refresh(appt)
     notify("queue", doctor_id)
+    notify_patient(db, patient, appt, "token_booked",
+                   f"Token #{appt.token_no} is confirmed for {day:%d %b %Y}. Please arrive on time.")
+    db.commit()
     return appt
 
 
@@ -109,4 +116,5 @@ def appointment_to_out(db: Session, appt: Appointment) -> dict:
         "priority": appt.priority,
         "est_wait_minutes": appt.est_wait_minutes,
         "created_at": appt.created_at,
+        "hospital_name": db.get(Hospital, doctor.hospital_id).name if doctor.hospital_id else None,
     }

@@ -5,12 +5,12 @@ export const PRIORITY = {
   4: { label: "Low", cls: "bg-green-500 text-white" },
 };
 
-// triaged = false ho to "Triage baqi" (priority abhi default Medium hai)
+// triaged = false ho to "Not triaged" (priority abhi default Medium hai)
 export default function PriorityBadge({ priority, triaged = true }) {
   if (!triaged) {
     return (
       <span data-testid="priority-badge" className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-500">
-        Triage baqi
+        Not triaged
       </span>
     );
   }

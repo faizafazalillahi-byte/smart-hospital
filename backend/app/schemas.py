@@ -28,6 +28,8 @@ class UserOut(BaseModel):
     name: str
     email: EmailStr
     role: str
+    hospital_id: Optional[int] = None
+    hospital_name: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -37,6 +39,8 @@ class Token(BaseModel):
     token_type: str = "bearer"
     role: str
     name: str
+    hospital_id: Optional[int] = None
+    hospital_name: Optional[str] = None
 
 
 # ---------------- Stage 3: Departments, Doctors, Schedules, Appointments ----------------
@@ -88,6 +92,11 @@ class DoctorOut(BaseModel):
     room_id: Optional[int]
     avg_consult_minutes: int
     is_available: bool
+    room_name: Optional[str] = None
+    hospital_id: Optional[int] = None
+    hospital_name: Optional[str] = None
+    notice: Optional[str] = None
+    specialization: Optional[str] = None
     schedules: list[ScheduleOut]
 
 
@@ -128,6 +137,7 @@ class AppointmentOut(BaseModel):
     priority: int
     est_wait_minutes: Optional[int]
     created_at: datetime
+    hospital_name: Optional[str] = None
 
 
 # ---------------- Stage 4: Queue ----------------
@@ -165,6 +175,7 @@ class MyQueueStatus(BaseModel):
     est_low: Optional[int] = None
     est_high: Optional[int] = None
     est_method: Optional[str] = None
+    doctor_notice: Optional[str] = None
     now_serving_token: Optional[int]
 
 
@@ -186,7 +197,7 @@ class TriageInput(BaseModel):
     @model_validator(mode="after")
     def check_bp(self):
         if self.bp_diastolic >= self.bp_systolic:
-            raise ValueError("Neeche wala BP upar wale BP se kam hona chahiye")
+            raise ValueError("Diastolic (lower) BP must be lower than systolic (upper) BP")
         self.symptoms = list(dict.fromkeys(self.symptoms))   # duplicate hatao
         return self
 
@@ -230,3 +241,117 @@ class TriageDetail(BaseModel):
     vitals: Optional[dict]
     symptoms: list[str]
     history: list[TriageHistoryItem]
+
+
+# ---------------- Stage 10: Resources, doctor management, analytics ----------------
+class ResourceCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    type: Literal["room", "bed"]
+
+
+class ResourceUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    status: Optional[Literal["available", "maintenance"]] = None
+
+
+class BedAssign(BaseModel):
+    appointment_id: int
+
+
+class ResourceOut(BaseModel):
+    id: int
+    name: str
+    type: str
+    status: str
+    doctor_name: Optional[str] = None      # room kis doctor ka hai
+    patient: Optional[dict] = None         # bed par kaun hai: {appointment_id, token_no, patient_name}
+
+
+class DoctorUpdate(BaseModel):
+    specialization: Optional[str] = Field(default=None, max_length=120)
+    department_id: Optional[int] = None
+    room_id: Optional[int] = None          # null bhejein to room hat jata hai
+    avg_consult_minutes: Optional[int] = Field(default=None, ge=1, le=120)
+
+
+class DoctorAccountCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=64)
+    department_id: int
+    room_id: Optional[int] = None
+    avg_consult_minutes: int = Field(default=10, ge=1, le=120)
+    specialization: Optional[str] = Field(default=None, max_length=120)
+
+
+# ---------------- Multiple hospitals ----------------
+class HospitalCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=150)
+    city: str = Field(default="Daska", min_length=2, max_length=80)
+    address: Optional[str] = Field(default=None, max_length=250)
+    phone: Optional[str] = Field(default=None, max_length=30)
+
+
+class HospitalUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    city: Optional[str] = Field(default=None, min_length=2, max_length=80)
+    address: Optional[str] = Field(default=None, max_length=250)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    is_active: Optional[bool] = None
+
+
+class HospitalOut(BaseModel):
+    id: int
+    name: str
+    city: str
+    address: Optional[str] = None
+    phone: Optional[str] = None
+    is_active: bool
+    doctors_count: int = 0
+
+
+class HospitalAdminCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=64)
+
+
+# ---------------- Notifications, late arrival, notices, feedback ----------------
+class NotificationOut(BaseModel):
+    id: int
+    kind: str
+    message: str
+    appointment_id: Optional[int] = None
+    created_at: datetime
+    read: bool
+
+
+class NoticeInput(BaseModel):
+    kind: Literal["delay", "emergency", "info"]
+    message: str = Field(min_length=3, max_length=200)
+
+
+class LateInput(BaseModel):
+    minutes: int = Field(ge=5, le=60)
+
+
+class FeedbackCreate(BaseModel):
+    appointment_id: int
+    rating: int = Field(ge=1, le=5)
+    comment: Optional[str] = Field(default=None, max_length=500)
+
+
+class PatientUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    age: Optional[int] = Field(default=None, ge=0, le=120)
+    gender: Optional[Literal["male", "female", "other"]] = None
+    phone: Optional[str] = Field(default=None, min_length=7, max_length=20)
+
+
+class PatientOut(BaseModel):
+    id: int
+    name: str
+    age: int
+    gender: str
+    phone: str
+    email: EmailStr

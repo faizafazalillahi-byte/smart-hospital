@@ -45,11 +45,11 @@ export default function Register() {
     <div className="mx-auto max-w-md">
       <div className={cardCls}>
         <h1 className="text-xl font-bold">Patient Register</h1>
-        <p className="mb-5 mt-1 text-sm text-slate-500">Token lene ke liye account banayein.</p>
+        <p className="mb-5 mt-1 text-sm text-slate-500">Create an account to take tokens.</p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="name" className={labelCls}>Poora naam</label>
+            <label htmlFor="name" className={labelCls}>Full name</label>
             <input id="name" required minLength={2} maxLength={100} className={inputCls}
               value={form.name} onChange={set("name")} />
           </div>
@@ -59,14 +59,14 @@ export default function Register() {
               value={form.email} onChange={set("email")} />
           </div>
           <div>
-            <label htmlFor="password" className={labelCls}>Password (kam az kam 6 characters)</label>
+            <label htmlFor="password" className={labelCls}>Password (at least 6 characters)</label>
             <input id="password" type="password" required minLength={6} maxLength={64}
               autoComplete="new-password" className={inputCls}
               value={form.password} onChange={set("password")} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="age" className={labelCls}>Umar</label>
+              <label htmlFor="age" className={labelCls}>Age</label>
               <input id="age" type="number" required min={0} max={120} className={inputCls}
                 value={form.age} onChange={set("age")} />
             </div>
@@ -88,13 +88,13 @@ export default function Register() {
           <Alert type="error">{error}</Alert>
 
           <button type="submit" disabled={loading} className={`${btnPrimary} w-full`}>
-            {loading ? "Account ban raha hai..." : "Register"}
+            {loading ? "Creating account..." : "Register"}
           </button>
         </form>
 
         <p className="mt-5 text-center text-sm text-slate-600">
-          Pehle se account hai?{" "}
-          <Link to="/login" className="font-semibold text-teal-700 hover:underline">Login karein</Link>
+          Already have an account?{" "}
+          <Link to="/login" className="font-semibold text-teal-700 hover:underline">Log in</Link>
         </p>
       </div>
     </div>

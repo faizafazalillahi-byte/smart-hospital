@@ -9,7 +9,7 @@ load_dotenv()
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
-    raise RuntimeError("SECRET_KEY .env file me nahi mili. .env me SECRET_KEY=... likhein.")
+    raise RuntimeError("SECRET_KEY was not found in the .env file. Add SECRET_KEY=... to backend/.env.")
 
 ALGORITHM = "HS256"
 # bcrypt jitna zyada "rounds", utna mazboot (aur slow) hash. Asli server par 12; sirf tests me kam kiya jata hai.

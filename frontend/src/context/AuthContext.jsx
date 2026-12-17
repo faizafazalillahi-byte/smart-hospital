@@ -36,7 +36,7 @@ export function AuthProvider({ children }) {
     api
       .me()
       .then((me) => {
-        const fresh = { name: me.name, role: me.role, email: me.email };
+        const fresh = { name: me.name, role: me.role, email: me.email, hospital_id: me.hospital_id, hospital_name: me.hospital_name };
         localStorage.setItem(USER_KEY, JSON.stringify(fresh));
         setUser(fresh);
       })
@@ -46,17 +46,24 @@ export function AuthProvider({ children }) {
       .finally(() => setReady(true));
   }, []);
 
+  async function refresh() {
+    const me = await api.me();
+    const fresh = { name: me.name, role: me.role, email: me.email, hospital_id: me.hospital_id, hospital_name: me.hospital_name };
+    localStorage.setItem(USER_KEY, JSON.stringify(fresh));
+    setUser(fresh);
+  }
+
   async function login(email, password) {
     const data = await api.login(email, password);
     setToken(data.access_token);
-    const loggedIn = { name: data.name, role: data.role, email };
+    const loggedIn = { name: data.name, role: data.role, email, hospital_id: data.hospital_id, hospital_name: data.hospital_name };
     localStorage.setItem(USER_KEY, JSON.stringify(loggedIn));
     setUser(loggedIn);
     return loggedIn;
   }
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, ready, login, logout, refresh }}>{children}</AuthContext.Provider>
   );
 }
 

@@ -1,29 +1,63 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import require_roles
-from ..models import Department, User
+from ..models import Department, Doctor, User
 from ..schemas import DepartmentCreate, DepartmentOut
 
 router = APIRouter(prefix="/departments", tags=["Departments"])
 
+# Departments sab hospitals me ek jaise hote hain (jaise "Cardiology"). Hospital ke hisab se filter hota hai:
+# ?hospital_id= dein to sirf wo departments jin me us hospital ke doctors hain.
+
 
 @router.get("", response_model=list[DepartmentOut])
-def list_departments(db: Session = Depends(get_db)):
-    """Saare departments (public)."""
-    return db.scalars(select(Department).order_by(Department.name)).all()
+def list_departments(hospital_id: int | None = Query(default=None), db: Session = Depends(get_db)):
+    """Departments (public). Hospital dein to sirf us hospital ke."""
+    query = select(Department).order_by(Department.name)
+    if hospital_id is not None:
+        query = query.where(Department.id.in_(select(Doctor.department_id).where(Doctor.hospital_id == hospital_id)))
+    return db.scalars(query).all()
 
 
 @router.post("", response_model=DepartmentOut, status_code=status.HTTP_201_CREATED)
 def create_department(data: DepartmentCreate, db: Session = Depends(get_db),
-                      _admin: User = Depends(require_roles("admin"))):
+                      _admin: User = Depends(require_roles("admin", "super_admin"))):
     name = data.name.strip()
     if db.scalar(select(Department).where(Department.name == name)):
-        raise HTTPException(status_code=400, detail="Ye department pehle se maujood hai.")
+        raise HTTPException(status_code=400, detail="This department already exists.")
     dept = Department(name=name)
     db.add(dept)
     db.commit()
     db.refresh(dept)
     return dept
+
+
+@router.patch("/{department_id}", response_model=DepartmentOut)
+def rename_department(department_id: int, data: DepartmentCreate, db: Session = Depends(get_db),
+                      _super: User = Depends(require_roles("super_admin"))):
+    """Sirf platform admin: naam badalna (sab hospitals par asar karta hai)."""
+    dept = db.get(Department, department_id)
+    if dept is None:
+        raise HTTPException(status_code=404, detail="Department not found.")
+    name = data.name.strip()
+    if db.scalar(select(Department).where(Department.name == name, Department.id != department_id)):
+        raise HTTPException(status_code=400, detail="This department already exists.")
+    dept.name = name
+    db.commit()
+    return dept
+
+
+@router.delete("/{department_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_department(department_id: int, db: Session = Depends(get_db),
+                      _super: User = Depends(require_roles("super_admin"))):
+    """Sirf platform admin: sirf tab jab koi doctor is department me na ho."""
+    dept = db.get(Department, department_id)
+    if dept is None:
+        raise HTTPException(status_code=404, detail="Department not found.")
+    if db.scalar(select(Doctor.id).where(Doctor.department_id == department_id).limit(1)):
+        raise HTTPException(status_code=400, detail="Doctors are assigned to this department. Move them first.")
+    db.delete(dept)
+    db.commit()

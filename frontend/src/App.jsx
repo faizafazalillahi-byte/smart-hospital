@@ -10,6 +10,7 @@ import MyAppointments from "./pages/MyAppointments.jsx";
 import LiveQueue from "./pages/LiveQueue.jsx";
 import StaffHome from "./pages/StaffHome.jsx";
 import NotFound from "./pages/NotFound.jsx";
+import Profile from "./pages/Profile.jsx";
 
 export default function App() {
   return (
@@ -48,8 +49,16 @@ export default function App() {
           <Route
             path="/staff"
             element={
-              <ProtectedRoute roles={["doctor", "reception", "admin"]}>
+              <ProtectedRoute roles={["doctor", "reception", "admin", "super_admin"]}>
                 <StaffHome />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute roles={["patient"]}>
+                <Profile />
               </ProtectedRoute>
             }
           />

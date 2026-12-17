@@ -66,7 +66,7 @@ export default function BookAppointment() {
     return (
       <div className="space-y-4">
         <Alert type="error">{loadError}</Alert>
-        <Link to="/doctors" className={btnSecondary}>Doctors par wapas</Link>
+        <Link to="/doctors" className={btnSecondary}>Back to doctors</Link>
       </div>
     );
   }
@@ -77,7 +77,7 @@ export default function BookAppointment() {
     return (
       <div className="mx-auto max-w-md">
         <div className={`${cardCls} text-center`}>
-          <div className="text-sm font-medium text-green-700">Token book ho gaya</div>
+          <div className="text-sm font-medium text-green-700">Token booked</div>
           <div className="my-3 text-6xl font-extrabold text-teal-700" data-testid="token-number">
             #{booked.token_no}
           </div>
@@ -87,16 +87,16 @@ export default function BookAppointment() {
             {relativeDay(booked.appointment_date) && ` (${relativeDay(booked.appointment_date)})`}
           </p>
           <p className="mt-3 text-sm text-slate-600">
-            Is token number ko yaad rakhein.
-            {booked.appointment_date === todayStr() && " Apni queue position live dekhne ke liye neeche button dabayein."}
+            Remember this token number.
+            {booked.appointment_date === todayStr() && " Use the button below to follow your queue position live."}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             {booked.appointment_date === todayStr() && (
-              <Link to="/live" className={btnPrimary}>Live queue dekhein</Link>
+              <Link to="/live" className={btnPrimary}>View live queue</Link>
             )}
-            <Link to="/my-appointments" className={booked.appointment_date === todayStr() ? btnSecondary : btnPrimary}>Mere tokens</Link>
+            <Link to="/my-appointments" className={booked.appointment_date === todayStr() ? btnSecondary : btnPrimary}>My tokens</Link>
             <button type="button" className={btnSecondary} onClick={() => setBooked(null)}>
-              Aur token lein
+              Book another
             </button>
           </div>
         </div>
@@ -115,6 +115,7 @@ export default function BookAppointment() {
       <div className={cardCls}>
         <h1 className="text-xl font-bold">{doctor.name}</h1>
         <p className="text-sm text-slate-500">{doctor.department_name}</p>
+        {doctor.hospital_name && <p className="text-sm font-medium text-teal-700">{doctor.hospital_name}</p>}
         <ul className="mt-3 space-y-0.5 text-sm text-slate-600">
           {timings.map((t) => (
             <li key={t.time}>{t.days}: {t.time}</li>
@@ -123,7 +124,7 @@ export default function BookAppointment() {
       </div>
 
       <div className={cardCls}>
-        <label htmlFor="date" className={labelCls}>Date chunein</label>
+        <label htmlFor="date" className={labelCls}>Choose a date</label>
         <input id="date" type="date" className={inputCls} value={date}
           min={todayStr()} max={addDaysStr(MAX_DAYS_AHEAD)}
           onChange={(e) => {
@@ -134,14 +135,14 @@ export default function BookAppointment() {
 
         <div className="mt-5">
           {slotsLoading && !slots ? (
-            <Spinner text="Availability check ho rahi hai..." />
+            <Spinner text="Checking availability..." />
           ) : slotsError ? (
             <Alert type="error">{slotsError}</Alert>
           ) : slots ? (
             <div className="space-y-4">
               {slots.schedules.length > 0 && (
                 <div className="text-sm">
-                  <span className="font-medium text-slate-700">Us din ki timing: </span>
+                  <span className="font-medium text-slate-700">Hours that day: </span>
                   {slots.schedules.map((s) => `${formatTime(s.start_time)} – ${formatTime(s.end_time)}`).join(", ")}
                 </div>
               )}
@@ -151,7 +152,7 @@ export default function BookAppointment() {
                   <div className="mb-1 flex justify-between text-sm">
                     <span className="text-slate-600">Booked: {slots.booked} / {slots.total_capacity}</span>
                     <span className="font-semibold text-teal-700" data-testid="remaining">
-                      {slots.remaining} tokens baqi
+                      {slots.remaining} tokens left
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-slate-200">
@@ -170,7 +171,7 @@ export default function BookAppointment() {
           <button type="button" onClick={handleBook}
             disabled={booking || !slots || !slots.can_book || slotsLoading}
             className={`${btnPrimary} w-full`}>
-            {booking ? "Token ban raha hai..." : "Token confirm karein"}
+            {booking ? "Booking..." : "Confirm token"}
           </button>
         </div>
       </div>

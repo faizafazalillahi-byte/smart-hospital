@@ -53,7 +53,7 @@ async function request(path, { method = "GET", body, form, auth = true } = {}) {
     res = await fetch(BASE_URL + path, { method, headers, body: payload });
   } catch {
     throw new ApiError(
-      "Server se connection nahi ho raha. Kya backend chal raha hai? (uvicorn app.main:app --reload)",
+      "Cannot connect to the server. Is the backend running? (uvicorn app.main:app --reload)",
       0
     );
   }
@@ -75,6 +75,14 @@ async function request(path, { method = "GET", body, form, auth = true } = {}) {
 }
 
 export const api = {
+  // Platform admin (super_admin): saare hospitals
+  platform: {
+    hospitals: () => request("/hospitals/manage"),
+    overview: () => request("/hospitals/overview"),
+    create: (body) => request("/hospitals", { method: "POST", body }),
+    update: (id, body) => request(`/hospitals/${id}`, { method: "PATCH", body }),
+    addAdmin: (id, body) => request(`/hospitals/${id}/admins`, { method: "POST", body }),
+  },
   // Auth
   login: (email, password) =>
     request("/auth/login", { method: "POST", form: { username: email, password }, auth: false }),
@@ -82,9 +90,38 @@ export const api = {
   me: () => request("/auth/me"),
 
   // Public
-  departments: () => request("/departments", { auth: false }),
-  doctors: (departmentId) =>
-    request(departmentId ? `/doctors?department_id=${departmentId}` : "/doctors", { auth: false }),
+  departments: (hospitalId) =>
+    request(hospitalId ? `/departments?hospital_id=${hospitalId}` : "/departments", { auth: false }),
+  hospitals: () => request("/hospitals", { auth: false }),
+  notifications: () => request("/notifications"),
+  patientProfile: () => request("/patients/me"),
+  updatePatientProfile: (body) => request("/patients/me", { method: "PATCH", body }),
+  downloadCsv: async (days = 7) => {
+    const res = await fetch(`${BASE_URL}/analytics/export.csv?days=${days}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+    if (!res.ok) throw new ApiError("Could not download the report.", res.status);
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `tokens-last-${days}-days.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  },
+  unreadCount: () => request("/notifications/unread-count"),
+  readAll: () => request("/notifications/read-all", { method: "POST" }),
+  reportLate: (appointmentId, minutes) => request(`/queue/${appointmentId}/late`, { method: "POST", body: { minutes } }),
+  giveFeedback: (body) => request("/feedback", { method: "POST", body }),
+  feedbackSummary: () => request("/feedback/summary"),
+  postNotice: (doctorId, kind, message) => request(`/doctors/${doctorId}/notice`, { method: "POST", body: { kind, message } }),
+  clearNotice: (doctorId) => request(`/doctors/${doctorId}/notice`, { method: "DELETE" }),
+  doctors: (departmentId, hospitalId) => {
+    const q = new URLSearchParams();
+    if (departmentId) q.set("department_id", departmentId);
+    if (hospitalId) q.set("hospital_id", hospitalId);
+    const qs = q.toString();
+    return request(qs ? `/doctors?${qs}` : "/doctors", { auth: false });
+  },
   doctor: (id) => request(`/doctors/${id}`, { auth: false }),
   slots: (id, date) => request(`/doctors/${id}/slots?date=${date}`, { auth: false }),
 
@@ -110,7 +147,29 @@ export const api = {
   overrideTriage: (appointmentId, priority, reason) =>
     request(`/triage/${appointmentId}/override`, { method: "POST", body: { priority, reason } }),
 
+  // Admin: analytics, rooms/beds, doctors, users
+  analytics: (days = 7) => request(`/analytics/overview?days=${days}`),
+  resources: () => request("/resources"),
+  createResource: (name, type) => request("/resources", { method: "POST", body: { name, type } }),
+  updateResource: (id, body) => request(`/resources/${id}`, { method: "PATCH", body }),
+  deleteResource: (id) => request(`/resources/${id}`, { method: "DELETE" }),
+  assignBed: (id, appointment_id) =>
+    request(`/resources/${id}/assign`, { method: "POST", body: { appointment_id } }),
+  releaseBed: (id) => request(`/resources/${id}/release`, { method: "POST" }),
+  addSchedule: (doctorId, body) => request(`/doctors/${doctorId}/schedules`, { method: "POST", body }),
+  deleteSchedule: (scheduleId) => request(`/doctors/schedules/${scheduleId}`, { method: "DELETE" }),
+  updateDoctor: (id, body) => request(`/doctors/${id}`, { method: "PATCH", body }),
+  createDoctorAccount: (body) => request("/admin/doctors", { method: "POST", body }),
+  users: () => request("/admin/users"),
+  createStaff: (body) => request("/admin/users", { method: "POST", body }),
+  createDepartment: (name) => request("/departments", { method: "POST", body: { name } }),
+
   // Reception
+  suggestDoctor: (departmentId) =>
+    request(departmentId ? `/queue/suggest-doctor?department_id=${departmentId}` : "/queue/suggest-doctor"),
+  todayAppointments: () => request("/appointments"),
+  appointmentsOn: (day) => request(`/appointments?date=${day}`),
+  adminPatients: () => request("/admin/patients"),
   walkIn: (data) => request("/appointments/walkin", { method: "POST", body: data }),
   doctorQueueEntries: (doctorId) => request(`/queue/doctor/${doctorId}/entries`),
   doctorQueueSummary: (doctorId) => request(`/queue/doctor/${doctorId}`, { auth: false }),

@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Daska Civil Hospital (DHQ level)",
+    "city": "Daska",
+    "address": null,
+    "phone": null,
+    "include": true,
+    "sources": [
+      "CMSIDP empanelled list, phimc.punjab.gov.pk (entry 'Daska Civil Hospital (DHQ Level)')",
+      "Dawn news, dawn.com/news/1896497 (called 'Daska THQ Hospital')"
+    ],
+    "notes": "Government hospital. Sources use two names (DHQ and THQ), probably the same hospital. Confirm the name and address with the hospital."
+  },
+  {
+    "name": "Saad Hospital",
+    "city": "Daska",
+    "address": null,
+    "phone": "052-661323",
+    "include": true,
+    "sources": [
+      "Health insurance (HIP) empanelled list, phimc.punjab.gov.pk",
+      "Insurance panel list (statelife), lists 'SAAD HOSPITAL COLLEGE ROAD, DASKA'",
+      "Marham.pk and Healthwire.pk listings (show 'Gulistan Town, Daska')"
+    ],
+    "notes": "Private hospital. Addresses conflict (College Road vs Gulistan Town). Phone is from one list only. Confirm both."
+  },
+  {
+    "name": "Younas Hospital",
+    "city": "Daska",
+    "address": "College Road, Daska",
+    "phone": "0311-1222398",
+    "include": true,
+    "sources": ["Marham.pk listing for Younas Hospital, Daska"],
+    "notes": "Listed on one online directory only. Confirm the name, address and phone."
+  },
+  {
+    "name": "Iqbal Hospital (Habibpura)",
+    "city": "Daska",
+    "address": "Stadium Road, Habibpura, Daska",
+    "phone": null,
+    "include": true,
+    "sources": ["Marham.pk listing for Iqbal Hospital, Habibpura, Daska"],
+    "notes": "The phone number on the listing is the same as the one for Qasim Central Hospital, so it was left empty. Confirm the phone."
+  },
+  {
+    "name": "Qasim Central Hospital",
+    "city": "Daska",
+    "address": "Rehmat Pura, Daska",
+    "phone": null,
+    "include": true,
+    "sources": ["Marham.pk listing for Qasim Central Hospital, Daska"],
+    "notes": "The phone number on the listing is the same as the one for Iqbal Hospital, so it was left empty. Confirm the phone."
+  },
+  {
+    "name": "Fatima Hospital (Sohawa)",
+    "city": "Daska",
+    "address": "Sohawa, Daska",
+    "phone": null,
+    "include": true,
+    "sources": ["Insurance panel doctor list (statelife), 2024, lists 'Fatima Hospital Sohawa Daska'"],
+    "notes": "Only the insurance panel list mentions it. Confirm the name, address and phone."
+  },
+  {
+    "name": "Daska Family Hospital",
+    "city": "Daska",
+    "address": null,
+    "phone": null,
+    "include": true,
+    "sources": ["Health insurance (HIP) empanelled list, phimc.punjab.gov.pk (entry 'Daska Family Hospital Sialkot')"],
+    "notes": "Private hospital. No address or phone found. Confirm both."
+  }
+]

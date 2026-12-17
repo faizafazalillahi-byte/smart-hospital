@@ -15,9 +15,9 @@ export default function LiveBar({ updatedAt, onRefresh }) {
         </span>
         <span>
           {connected
-            ? "Live: badlav turant nazar aayega"
-            : "Live connection toot gaya, dobara jur rahe hain (tab tak har 5 second me check)"}
-          {updatedAt && ` · aakhri update ${updatedAt.toLocaleTimeString()}`}
+            ? "Live: changes appear instantly"
+            : "Live connection lost, reconnecting (checking every 5 seconds meanwhile)"}
+          {updatedAt && ` · last updated ${updatedAt.toLocaleTimeString()}`}
         </span>
       </div>
       <button type="button" onClick={onRefresh} className={`${btnSecondary} !px-3 !py-1 !text-xs`}>

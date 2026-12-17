@@ -10,6 +10,7 @@ from ..models import Appointment, Doctor, Patient, User
 from ..realtime import notify
 from ..schemas import AppointmentCreate, AppointmentOut, WalkInCreate
 from ..services.booking import book_token, appointment_to_out
+from ..services.scope import check_appointment_in_hospital, check_same_hospital, doctor_ids_of, own_hospital_id
 
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
 
@@ -20,7 +21,7 @@ def book_online(data: AppointmentCreate, db: Session = Depends(get_db),
     """Patient ghar se doctor ka token book karta hai."""
     patient = db.scalar(select(Patient).where(Patient.user_id == user.id))
     if patient is None:
-        raise HTTPException(status_code=400, detail="Patient profile nahi mila.")
+        raise HTTPException(status_code=400, detail="Patient profile not found.")
     appt = book_token(db, patient, data.doctor_id, data.appointment_date, source="online")
     return appointment_to_out(db, appt)
 
@@ -29,8 +30,10 @@ def book_online(data: AppointmentCreate, db: Session = Depends(get_db),
 def book_walkin(data: WalkInCreate, db: Session = Depends(get_db),
                 _staff: User = Depends(require_roles("reception", "admin"))):
     """Reception walk-in patient ka token aaj ke liye banati hai."""
-    if db.get(Doctor, data.doctor_id) is None:
-        raise HTTPException(status_code=404, detail="Doctor nahi mila.")
+    doctor = db.get(Doctor, data.doctor_id)
+    if doctor is None:
+        raise HTTPException(status_code=404, detail="Doctor not found.")
+    check_same_hospital(_staff, doctor.hospital_id, "doctor")
     patient = Patient(user_id=None, name=data.name, age=data.age,
                       gender=data.gender, phone=data.phone)
     db.add(patient)
@@ -65,10 +68,19 @@ def list_appointments(doctor_id: int | None = Query(default=None),
     if user.role == "doctor":
         doctor = db.scalar(select(Doctor).where(Doctor.user_id == user.id))
         if doctor is None:
-            raise HTTPException(status_code=404, detail="Aap ka doctor profile nahi bana.")
+            raise HTTPException(status_code=404, detail="Your doctor profile has not been created.")
         doctor_id = doctor.id
 
+    if user.role in ("reception", "admin"):
+        hospital_id = own_hospital_id(user)
+        if doctor_id is not None:
+            d = db.get(Doctor, doctor_id)
+            if d is None:
+                raise HTTPException(status_code=404, detail="Doctor not found.")
+            check_same_hospital(user, d.hospital_id, "doctor")
     query = select(Appointment).where(Appointment.appointment_date == (day or date.today()))
+    if user.role in ("reception", "admin"):
+        query = query.where(Appointment.doctor_id.in_(doctor_ids_of(db, hospital_id) or [0]))
     if doctor_id is not None:
         query = query.where(Appointment.doctor_id == doctor_id)
     appts = db.scalars(query.order_by(Appointment.doctor_id, Appointment.token_no)).all()
@@ -81,17 +93,19 @@ def cancel_appointment(appointment_id: int, db: Session = Depends(get_db),
     """Patient apna token cancel kar sakta hai; reception/admin kisi ka bhi."""
     appt = db.get(Appointment, appointment_id)
     if appt is None:
-        raise HTTPException(status_code=404, detail="Appointment nahi mili.")
+        raise HTTPException(status_code=404, detail="Appointment not found.")
 
+    if user.role in ("reception", "admin"):
+        check_appointment_in_hospital(db, user, appt)
     if user.role == "patient":
         patient = db.get(Patient, appt.patient_id)
         if patient.user_id != user.id:
-            raise HTTPException(status_code=403, detail="Ye aap ka token nahi hai.")
+            raise HTTPException(status_code=403, detail="This is not your token.")
     elif user.role not in ("reception", "admin"):
-        raise HTTPException(status_code=403, detail="Aap ko is kaam ki ijazat nahi hai.")
+        raise HTTPException(status_code=403, detail="You are not allowed to do this.")
 
     if appt.status != "waiting":
-        raise HTTPException(status_code=400, detail="Sirf 'waiting' token cancel ho sakta hai.")
+        raise HTTPException(status_code=400, detail="Only a 'waiting' token can be cancelled.")
     appt.status = "cancelled"
     db.commit()
     db.refresh(appt)

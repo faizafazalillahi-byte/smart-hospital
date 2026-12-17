@@ -11,6 +11,7 @@ from ..models import Appointment, Doctor, Patient, TriageAudit, TriageRecord, Us
 from ..realtime import notify
 from ..schemas import OverrideInput, TriageDetail, TriageHistoryItem, TriageInput, TriageResult
 from ..services import triage as triage_service
+from ..services.scope import check_appointment_in_hospital
 from ..services.triage_rules import PRIORITY_LABELS, SYMPTOMS
 
 router = APIRouter(prefix="/triage", tags=["Triage"])
@@ -21,13 +22,14 @@ STAFF = ("reception", "doctor", "admin")
 def _waiting_appointment(db: Session, appointment_id: int, user: User) -> Appointment:
     appt = db.get(Appointment, appointment_id)
     if appt is None:
-        raise HTTPException(status_code=404, detail="Token nahi mila.")
+        raise HTTPException(status_code=404, detail="Token not found.")
     if user.role == "doctor":
         doctor = db.scalar(select(Doctor).where(Doctor.user_id == user.id))
         if doctor is None or doctor.id != appt.doctor_id:
-            raise HTTPException(status_code=403, detail="Ye aap ka patient nahi hai.")
+            raise HTTPException(status_code=403, detail="This is not your patient.")
+    check_appointment_in_hospital(db, user, appt)
     if appt.appointment_date != date.today() or appt.status != "waiting":
-        raise HTTPException(status_code=400, detail="Triage sirf aaj ke 'waiting' patient ki ho sakti hai.")
+        raise HTTPException(status_code=400, detail="Triage can only be done for today's waiting patients.")
     return appt
 
 
@@ -82,12 +84,13 @@ def triage_detail(appointment_id: int, db: Session = Depends(get_db), user: User
     """Patient ki triage ki tafseel aur poori history."""
     appt = db.get(Appointment, appointment_id)
     if appt is None:
-        raise HTTPException(status_code=404, detail="Token nahi mila.")
+        raise HTTPException(status_code=404, detail="Token not found.")
     if user.role == "doctor":
         doctor = db.scalar(select(Doctor).where(Doctor.user_id == user.id))
         if doctor is None or doctor.id != appt.doctor_id:
-            raise HTTPException(status_code=403, detail="Ye aap ka patient nahi hai.")
+            raise HTTPException(status_code=403, detail="This is not your patient.")
 
+    check_appointment_in_hospital(db, user, appt)
     record = db.scalar(select(TriageRecord).where(TriageRecord.appointment_id == appt.id)
                        .order_by(TriageRecord.id.desc()).limit(1))
     audits = db.scalars(select(TriageAudit).where(TriageAudit.appointment_id == appt.id)

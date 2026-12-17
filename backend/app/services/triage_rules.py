@@ -20,15 +20,15 @@ PRIORITY_LABELS = {1: "Critical", 2: "High", 3: "Medium", 4: "Low"}
 
 # symptom key -> dikhane wala naam (frontend me bhi yehi keys hain)
 SYMPTOMS = {
-    "chest_pain": "Seene me dard",
-    "shortness_of_breath": "Saans ki takleef",
-    "severe_bleeding": "Shadeed khoon behna",
-    "altered_consciousness": "Behoshi / hosh me kami / uljhan",
-    "stroke_signs": "Chehra latakna, bazu ya zaban me kamzori",
-    "seizure": "Daura (seizure)",
-    "severe_abdominal_pain": "Pet me shadeed dard",
-    "injury": "Chot / hadsa",
-    "persistent_vomiting": "Musalsal ulti",
+    "chest_pain": "Chest pain",
+    "shortness_of_breath": "Shortness of breath",
+    "severe_bleeding": "Severe bleeding",
+    "altered_consciousness": "Unconscious / reduced consciousness / confusion",
+    "stroke_signs": "Facial droop, arm or speech weakness",
+    "seizure": "Seizure",
+    "severe_abdominal_pain": "Severe abdominal pain",
+    "injury": "Injury / accident",
+    "persistent_vomiting": "Persistent vomiting",
 }
 
 VITAL_KEYS = ["heart_rate", "bp_systolic", "bp_diastolic", "temperature", "spo2", "pain_level"]
@@ -48,49 +48,49 @@ def evaluate_rules(age: int, vitals: dict, symptoms) -> list[tuple[int, str]]:
 
     # ---- Critical (1): sirf intehai aur saaf alamaat ----
     if spo2 < 85:
-        hits.append((1, "spo2", f"Oxygen (SpO2) {spo2}% hai, bohat kam"))
+        hits.append((1, "spo2", f"Oxygen (SpO2) is {spo2}%, very low"))
     if sbp < (60 if child else 80):
-        hits.append((1, "bp_low", f"Upar wala BP {sbp} hai, bohat kam (shock ka khatra)"))
+        hits.append((1, "bp_low", f"Systolic BP is {sbp}, very low (risk of shock)"))
     if (child and (hr > 190 or hr < 55)) or (not child and (hr > 150 or hr < 40)):
-        hits.append((1, "hr", f"Dil ki dhadkan {hr}/minute, khatarnak hadd me"))
+        hits.append((1, "hr", f"Heart rate {hr}/min, in the dangerous range"))
     if "altered_consciousness" in s:
-        hits.append((1, "altered_consciousness", "Behoshi ya hosh me kami"))
+        hits.append((1, "altered_consciousness", "Unconscious or reduced consciousness"))
     if "severe_bleeding" in s and sbp < 90:
-        hits.append((1, "severe_bleeding", "Shadeed khoon behna, saath me BP kam"))
+        hits.append((1, "severe_bleeding", "Severe bleeding with low blood pressure"))
 
     # ---- High (2): kharab vitals ya khatarnak alamaat ----
     if spo2 < 94:
-        hits.append((2, "spo2", f"Oxygen (SpO2) {spo2}%, normal se kam"))
+        hits.append((2, "spo2", f"Oxygen (SpO2) is {spo2}%, below normal"))
     if sbp < (70 if child else 90):
-        hits.append((2, "bp_low", f"Upar wala BP {sbp}, kam"))
+        hits.append((2, "bp_low", f"Systolic BP is {sbp}, low"))
     if (child and (hr > 170 or hr < 60)) or (not child and (hr > 120 or hr < 50)):
-        hits.append((2, "hr", f"Dil ki dhadkan {hr}/minute, normal se bahar"))
+        hits.append((2, "hr", f"Heart rate {hr}/min, outside the normal range"))
     if "chest_pain" in s:
-        hits.append((2, "chest_pain", "Seene me dard"))
+        hits.append((2, "chest_pain", "Chest pain"))
     if "severe_bleeding" in s:
-        hits.append((2, "severe_bleeding", "Shadeed khoon behna"))
+        hits.append((2, "severe_bleeding", "Severe bleeding"))
     if "seizure" in s:
-        hits.append((2, "seizure", "Daura (seizure)"))
+        hits.append((2, "seizure", "Seizure"))
     if "stroke_signs" in s:
-        hits.append((2, "stroke_signs", "Stroke ki alamat (jaldi ilaaj zaroori)"))
+        hits.append((2, "stroke_signs", "Signs of a stroke (needs urgent treatment)"))
     if temp >= 39.5 or temp < 35:
-        hits.append((2, "temp", f"Bukhar/temperature {temp} C, khatarnak hadd me"))
+        hits.append((2, "temp", f"Temperature {temp} C, in the dangerous range"))
     if sbp >= 180 or dbp >= 120:
-        hits.append((2, "bp_high", f"BP {sbp}/{dbp}, bohat zyada"))
+        hits.append((2, "bp_high", f"BP {sbp}/{dbp}, very high"))
     if pain >= 9:
-        hits.append((2, "pain", f"Dard {pain}/10, shadeed"))
+        hits.append((2, "pain", f"Pain {pain}/10, severe"))
 
     # ---- Medium (3) ----
     if "shortness_of_breath" in s:
-        hits.append((3, "shortness_of_breath", "Saans ki takleef"))
+        hits.append((3, "shortness_of_breath", "Shortness of breath"))
     if "injury" in s:
-        hits.append((3, "injury", "Chot / hadsa"))
+        hits.append((3, "injury", "Injury / accident"))
     if "severe_abdominal_pain" in s:
-        hits.append((3, "severe_abdominal_pain", "Pet me shadeed dard"))
+        hits.append((3, "severe_abdominal_pain", "Severe abdominal pain"))
     if temp >= 38.5:
-        hits.append((3, "temp", f"Bukhar {temp} C"))
+        hits.append((3, "temp", f"Fever {temp} C"))
     if pain >= 7:
-        hits.append((3, "pain", f"Dard {pain}/10"))
+        hits.append((3, "pain", f"Pain {pain}/10"))
 
     # Ek topic (jaise oxygen) ki sirf sab se urgent wajah rakho
     best: dict[str, tuple[int, str]] = {}
@@ -116,20 +116,20 @@ def abnormal_findings(age: int, vitals: dict) -> list[str]:
     out = []
     lo, hi = (70, 130) if child else (60, 100)
     if hr < lo:
-        out.append(f"Dhadkan kam ({hr})")
+        out.append(f"Low heart rate ({hr})")
     elif hr > hi:
-        out.append(f"Dhadkan tez ({hr})")
+        out.append(f"High heart rate ({hr})")
     lo, hi = (80, 120) if child else (90, 140)
     if sbp < lo:
-        out.append(f"BP kam ({sbp})")
+        out.append(f"Low BP ({sbp})")
     elif sbp > hi:
-        out.append(f"BP zyada ({sbp})")
+        out.append(f"High BP ({sbp})")
     if spo2 < 95:
-        out.append(f"Oxygen kam ({spo2}%)")
+        out.append(f"Low oxygen ({spo2}%)")
     if temp >= 38.0:
-        out.append(f"Bukhar ({temp} C)")
+        out.append(f"Fever ({temp} C)")
     elif temp < 36.0:
-        out.append(f"Temperature kam ({temp} C)")
+        out.append(f"Low temperature ({temp} C)")
     if pain >= 7:
-        out.append(f"Shadeed dard ({pain}/10)")
+        out.append(f"Severe pain ({pain}/10)")
     return out

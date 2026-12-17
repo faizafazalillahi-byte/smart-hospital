@@ -12,6 +12,7 @@ if "test" not in _url.rsplit("/", 1)[-1].lower():
     raise RuntimeError("Hifazat: tests har baar tables mita dete hain. Database ka naam 'test' wala hona chahiye "
                        "(jaise smart_hospital_test), asli smart_hospital par ye nahi chalta.")
 os.environ["DATABASE_URL"] = _url
+os.environ["OUTBOX_PATH"] = f"{_tmp}/outbox.log"          # SMS/email messages test me yahan likhe jayen
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256"
 os.environ["BCRYPT_ROUNDS"] = "4"                                          # tests tez chalen (asal server par 12)
 os.environ["WAIT_MODEL_PATH"] = "/nonexistent/wait_time_model.joblib"      # AI model band: formula se test
@@ -22,7 +23,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import User  # noqa: E402
+from app.models import Hospital, User  # noqa: E402
 from app.security import hash_password  # noqa: E402
 
 PASSWORD = "pass1234"
@@ -43,8 +44,16 @@ def db():
     session.close()
 
 
-def make_user(db, name, email, role):
-    user = User(name=name, email=email, password_hash=hash_password(PASSWORD), role=role)
+def make_hospital(db, name="Test Hospital", city="Daska"):
+    hospital = Hospital(name=name, city=city)
+    db.add(hospital)
+    db.commit()
+    db.refresh(hospital)
+    return hospital
+
+
+def make_user(db, name, email, role, hospital_id=None):
+    user = User(name=name, email=email, password_hash=hash_password(PASSWORD), role=role, hospital_id=hospital_id)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -66,11 +75,12 @@ def register_patient(client, name, email, age=30):
 
 @pytest.fixture()
 def world(client, db):
-    """Admin, reception, 2 doctors (har din 00:00-23:59 ki timing) aur ek patient."""
-    make_user(db, "Admin", "admin@t.com", "admin")
-    make_user(db, "Reception", "rec@t.com", "reception")
-    d1 = make_user(db, "Dr One", "d1@t.com", "doctor")
-    d2 = make_user(db, "Dr Two", "d2@t.com", "doctor")
+    """Ek hospital, uska admin, reception, 2 doctors (har din 00:00-23:59 ki timing) aur ek patient."""
+    hospital = make_hospital(db)
+    make_user(db, "Admin", "admin@t.com", "admin", hospital.id)
+    make_user(db, "Reception", "rec@t.com", "reception", hospital.id)
+    d1 = make_user(db, "Dr One", "d1@t.com", "doctor", hospital.id)
+    d2 = make_user(db, "Dr Two", "d2@t.com", "doctor", hospital.id)
     admin, rec, doc1, doc2 = (login(client, e) for e in ("admin@t.com", "rec@t.com", "d1@t.com", "d2@t.com"))
     assert client.post("/departments", json={"name": "General"}, headers=admin).status_code == 201
     ids = []

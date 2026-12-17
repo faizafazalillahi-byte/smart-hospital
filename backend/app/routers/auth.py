@@ -7,6 +7,7 @@ from ..database import get_db
 from ..deps import get_current_user
 from ..models import User, Patient
 from ..schemas import PatientRegister, UserOut, Token
+from ..services.scope import hospital_name, user_out
 from ..security import hash_password, verify_password, create_access_token
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -17,7 +18,7 @@ def register_patient(data: PatientRegister, db: Session = Depends(get_db)):
     """Naya patient account (User + Patient profile)."""
     email = data.email.lower()
     if db.scalar(select(User).where(User.email == email)):
-        raise HTTPException(status_code=400, detail="Ye email pehle se registered hai.")
+        raise HTTPException(status_code=400, detail="This email is already registered.")
 
     user = User(name=data.name, email=email,
                 password_hash=hash_password(data.password), role="patient")
@@ -36,12 +37,13 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
     """Login. Form me 'username' field me email likhein."""
     user = db.scalar(select(User).where(User.email == form.username.lower()))
     if user is None or not verify_password(form.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Email ya password galat hai.")
+        raise HTTPException(status_code=401, detail="Incorrect email or password.")
     token = create_access_token(user.id, user.role)
-    return Token(access_token=token, role=user.role, name=user.name)
+    return Token(access_token=token, role=user.role, name=user.name,
+                 hospital_id=user.hospital_id, hospital_name=hospital_name(db, user.hospital_id))
 
 
 @router.get("/me", response_model=UserOut)
-def me(current_user: User = Depends(get_current_user)):
+def me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Abhi login user kaun hai."""
-    return current_user
+    return user_out(db, current_user)

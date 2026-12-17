@@ -9,13 +9,26 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+class Hospital(Base):
+    """Ek hospital. Doctors, rooms/beds aur staff kisi ek hospital ke hote hain (patients nahi)."""
+    __tablename__ = "hospitals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(150), unique=True)
+    city: Mapped[str] = mapped_column(String(80), default="Daska")
+    address: Mapped[str | None] = mapped_column(String(250), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(120), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20))  # patient / doctor / reception / admin
+    role: Mapped[str] = mapped_column(String(20))  # patient / doctor / reception / admin / super_admin
+    hospital_id: Mapped[int | None] = mapped_column(ForeignKey("hospitals.id"), nullable=True, index=True)  # staff ka hospital (patient aur super_admin ka khali)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -31,6 +44,7 @@ class Resource(Base):
     name: Mapped[str] = mapped_column(String(100))          # e.g. "OPD Room 3", "Bed 12"
     type: Mapped[str] = mapped_column(String(20))           # room / bed
     status: Mapped[str] = mapped_column(String(20), default="available")  # available / occupied / maintenance
+    hospital_id: Mapped[int | None] = mapped_column(ForeignKey("hospitals.id"), nullable=True, index=True)
 
 
 class Doctor(Base):
@@ -39,6 +53,10 @@ class Doctor(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True)
     department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"))
     room_id: Mapped[int | None] = mapped_column(ForeignKey("resources.id"), nullable=True)
+    notice: Mapped[str | None] = mapped_column(String(200), nullable=True)      # doctor ka delay / emergency notice
+    notice_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    specialization: Mapped[str | None] = mapped_column(String(120), nullable=True)   # e.g. 'Heart specialist'
+    hospital_id: Mapped[int | None] = mapped_column(ForeignKey("hospitals.id"), nullable=True, index=True)
     avg_consult_minutes: Mapped[int] = mapped_column(Integer, default=10)
     is_available: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -74,9 +92,21 @@ class Appointment(Base):
     status: Mapped[str] = mapped_column(String(20), default="waiting")  # waiting / in_consultation / completed / cancelled / no_show
     priority: Mapped[int] = mapped_column(Integer, default=3)           # 1=Critical, 2=High, 3=Medium, 4=Low
     est_wait_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    late_eta_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)   # patient ne bataya ke itni der se aayega
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     called_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class BedAssignment(Base):
+    """Kis bed par kaun sa patient (token) hai. released_at khali = abhi bed par hai."""
+    __tablename__ = "bed_assignments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id"), index=True)
+    resource_id: Mapped[int] = mapped_column(ForeignKey("resources.id"), index=True)
+    assigned_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    assigned_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    released_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class TriageAudit(Base):
@@ -106,3 +136,36 @@ class TriageRecord(Base):
     pain_level: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 0-10
     symptoms: Mapped[str | None] = mapped_column(Text, nullable=True)
     predicted_priority: Mapped[int | None] = mapped_column(Integer, nullable=True)  # AI output (Stage 9)
+
+
+class Notification(Base):
+    """Website notification. user_id khali = hospital staff ke liye (broadcast), warna sirf us patient ke liye."""
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    hospital_id: Mapped[int | None] = mapped_column(ForeignKey("hospitals.id"), nullable=True, index=True)
+    appointment_id: Mapped[int | None] = mapped_column(ForeignKey("appointments.id"), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    message: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class NotificationRead(Base):
+    """Kaun se user ne kaun si notification padh li (staff broadcasts ke liye bhi)."""
+    __tablename__ = "notification_reads"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Feedback(Base):
+    """Patient ka feedback: ek completed token par sirf ek baar."""
+    __tablename__ = "feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id"), unique=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"))
+    doctor_id: Mapped[int] = mapped_column(ForeignKey("doctors.id"), index=True)
+    rating: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

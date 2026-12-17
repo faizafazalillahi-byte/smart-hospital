@@ -1,4 +1,4 @@
-from .conftest import PASSWORD, login, make_user, register_patient
+from .conftest import PASSWORD, login, make_hospital, make_user, register_patient
 
 
 def test_register_login_and_me(client):
@@ -30,7 +30,8 @@ def test_register_validation(client):
 
 
 def test_patient_cannot_create_staff_or_list_users(client, db):
-    make_user(db, "Admin", "admin@t.com", "admin")
+    hospital = make_hospital(db)
+    make_user(db, "Admin", "admin@t.com", "admin", hospital.id)
     patient = register_patient(client, "Ayesha Noor", "a@test.com")
     payload = {"name": "Evil Admin", "email": "evil@t.com", "password": PASSWORD, "role": "admin"}
     assert client.post("/admin/users", json=payload, headers=patient).status_code == 403
